@@ -863,8 +863,13 @@ const Chapter5 = (() => {
   // ═══════════════════════════════════════════════════════════════
   const FLAWS = ['bolts', 'code', 'arrow', 'notch', 'border'];
 
+  // Only stations of this route: the Routentafel lists 14-A to 14-I with A–C
+  // struck out. A plate coded beyond 14-I would be „not on the route“ by its
+  // code alone, and in about one game in ten that pointed a careful reader at
+  // the wrong plate. Only the plate's make may give the fake away.
+  const MARKER_LETTERS = ['D', 'E', 'F', 'G', 'H', 'I'];
   function buildMarkers() {
-    const letters = shuffle(['D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N']).slice(0, 5);
+    const letters = shuffle(MARKER_LETTERS).slice(0, 5);
     const plates = letters.map(normPlate);
     const bad  = randInt(0, 4);
     const flaw = pick(FLAWS);
