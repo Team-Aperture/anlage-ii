@@ -27,6 +27,14 @@ const KEYS = [['⬡','ring-left','Hexagon'],['●','ring-top','Punkt'],['▲','r
       check(shown.includes(sym), `${name} (${sym}) registers on a real down/up press`);
       await p.locator('#puzzleResetBtn').click({ force: true }); await p.waitForTimeout(150);
     }
+    // a wrong order: red at once, and still readable as the ORDER being wrong after the reset
+    for (const [sym, cls] of [KEYS[3], KEYS[0], KEYS[1], KEYS[2]]) { await p.locator('.' + cls).click({ force: true }); await p.waitForTimeout(80); }
+    const now = await p.locator('#puzzleStatus').innerText();
+    await p.waitForTimeout(2600);
+    const later = await p.locator('#puzzleStatus').innerText();
+    check(/NICHT ERKANNT/.test(now) && /NICHT ERKANNT · MECHANIK ZURÜCKGESETZT/.test(later), `a wrong order says so, and the reset keeps saying it (${later})`);
+    await p.locator('.' + KEYS[1][1]).click({ force: true }); await p.waitForTimeout(100);
+    check(/EINGABE: 1 \/ 4/.test(await p.locator('#puzzleStatus').innerText()), '  the next symbol starts a fresh entry');
     check(errs.length === 0, 'no page errors'); await ctx.close();
   }
   await b.close(); finish();

@@ -758,6 +758,7 @@ body {
 .status-offline { color: var(--accent-r3mi); }
 .status-online  { color: var(--accent-vtgm); }
 .status-standby { color: var(--accent-warn); }
+.status-free    { color: var(--accent-r3mi); }   /* a check that has passed: steady green */
 
 /* ─── SCROLLBAR ──────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 6px; }

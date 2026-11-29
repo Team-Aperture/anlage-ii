@@ -27,6 +27,8 @@ const typeIn = async (p, code) => { for (let i = 0; i < code.length; i++) { awai
     await p.locator('#verifyBtn').click();
     await p.waitForSelector('.access-go.visible', { timeout: 8000 }).catch(() => {});
     check(await p.locator('.access-go.visible').count() === 1, '  [ SIGNATUR ERFASSEN ] reveals the reactivation offer');
+    const sys = await p.evaluate(() => { const s = document.getElementById('sysStatus'); return { t: s.textContent.trim(), blink: s.classList.contains('blink') }; });
+    check(sys.t === 'FREIGEGEBEN' && !sys.blink, `  the system bar stops blinking PRÜFUNG and reads ${sys.t}`);
     await p.locator('#accessGo').click(); await p.waitForTimeout(2600);
     check(/chapter0\/chapter0\.html/.test(p.url()) && await p.locator('.sector-lock').count() === 0, `  the facility starts (${p.url().split('/').slice(-2).join('/')})`);
     // and Sektor 00 can be finished on that save, which opens Sektor 01
