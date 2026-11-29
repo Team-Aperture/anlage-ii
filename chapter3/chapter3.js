@@ -805,6 +805,13 @@ const Chapter3 = (() => {
    * Strongest from A, weakest from B, and the channel left over is the middle.
    * The tie inside each pass is the whole point — it is what keeps a single
    * pass from giving the answer away.
+   *
+   * The peak of A and the trough of B sit on the SAME input. Read as fixed
+   * wiring ("input I always feeds one colour"), that input would feed the
+   * strongest colour in one pass and the weakest in the other, so the wiring
+   * reading visibly breaks and only the rank rule fits both. With the two
+   * standouts on different inputs, the wiring reading fitted both passes in
+   * two games out of three and then pointed at a wrong answer.
    */
   const LVL_MIN = 1, LVL_MAX = 5;   // 0 would render as an unreadable empty bar
   const TIE_LO_MAX = 3;             // leaves room for a clearly separated peak
@@ -815,11 +822,11 @@ const Chapter3 = (() => {
     for (let t = 0; t < 400 && !calibUsable(a, b, target); t++) {
       a = calibPair(); b = calibPair(); target = targetLevels();
     }
-    return {
-      // shape is guaranteed regardless of how the search above ended
-      examples: [shuffle([a.hi, a.lo, a.lo]), shuffle([b.hi, b.hi, b.lo])],
-      target,
-    };
+    // shape is guaranteed regardless of how the search above ended
+    const at = randInt(0, 2);                       // the input that stands out in both
+    const A = [a.lo, a.lo, a.lo]; A[at] = a.hi;
+    const B = [b.hi, b.hi, b.hi]; B[at] = b.lo;
+    return { examples: [A, B], target };
   }
 
   function calibPair() {
