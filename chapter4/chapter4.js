@@ -1479,6 +1479,7 @@ const Chapter4 = (() => {
 
   function backToWork() {
     say([
+      ...froschiLines(true),
       { speaker:'SYSTEM', text:'Hinter dem geöffneten Verschluss liegt der Durchgang zur Langstrecke.' },
       { speaker:'R-3MI',  text:'„Kommst du nicht?"' },
       { speaker:'B-RADF1SH', text:'„Nein."' },
@@ -1587,15 +1588,19 @@ const Chapter4 = (() => {
 
   /**
    * A single small familiarity beat, only if Chapter 2's Eissplitter is in
-   * the save. Missing flag → nothing happens, nothing is gated.
+   * the save. Missing flag → nothing happens, nothing is gated. It plays when
+   * the player first talks to him, or — for a player who never did — at the
+   * open lock, before "Kommst du nicht?". The save remembers it, so neither a
+   * reload nor a revisit plays it twice.
    */
-  function froschiBeat() {
-    if (S.froschiMentioned) return false;
-    let has = false;
-    try { has = !!GameEngine.state.hasFlag('has_eissplitter'); } catch(_) { has = false; }
-    if (!has) { S.froschiMentioned = true; return false; }
+  function froschiLines(atLock) {
+    if (S.froschiMentioned) return [];
     S.froschiMentioned = true;
-    say([
+    let has = false, told = false;
+    try { has = !!GameEngine.state.hasFlag('has_eissplitter'); told = !!GameEngine.state.hasFlag('splitter_noticed'); } catch(_) {}
+    if (!has || told) return [];
+    try { GameEngine.state.setFlag('splitter_noticed'); } catch(_) {}
+    const lines = [
       { speaker:'B-RADF1SH', text:'„Moment."' },
       { speaker:'SYSTEM', text:'Er schaut auf etwas, das du bei dir trägst. Nicht lange.' },
       { speaker:'B-RADF1SH', text:'„Wo hast’n den her?"' },
@@ -1604,8 +1609,14 @@ const Chapter4 = (() => {
       { speaker:'B-RADF1SH', text:'„Geht’s F-RØ5CHI gut?"' },
       { speaker:'V-TGM',  text:'"Better now."', subtitle:'Jetzt besser.' },
       { speaker:'B-RADF1SH', text:'„Gut."' },
-      { speaker:'SYSTEM', text:'Damit dreht er sich zurück zum Mechanismus.' },
-    ]);
+    ];
+    // at the lock he kneels back down a few lines later; no need to say it twice
+    return atLock ? lines : lines.concat({ speaker:'SYSTEM', text:'Damit dreht er sich zurück zum Mechanismus.' });
+  }
+  function froschiBeat() {
+    const lines = froschiLines(false);
+    if (!lines.length) return false;
+    say(lines);
     return true;
   }
 
