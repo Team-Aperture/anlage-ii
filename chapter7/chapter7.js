@@ -567,6 +567,7 @@ const Chapter7 = (() => {
     el('vxTitle').textContent = META[key].title;
     el('vxSub').textContent   = META[key].sub;
     el('vxModal').classList.remove('hidden');
+    setStatus('', '');   // a station opens with its own readout, not the last one's ("SCHALTER 3 BETÄTIGT." at the exits)
     render();
     if (bump('open:' + key) === 1) introFor(key);
   }
