@@ -679,10 +679,15 @@ const Chapter8 = (() => {
     prettyButImpossible();
   }
 
+  // A tile that was just turned stays selected, so it can be turned again.
+  // Tapping another tile then means "now that one", not "swap these two":
+  // turning one fragment after another must never shuffle the board.
+  let selTurned = false;
   function selectTile(s) {
     if (S.solved) { inspect(s); return; }
-    if (B.sel === -1) { B.sel = s; click(); renderBoard(); return; }
-    if (B.sel === s)  { B.sel = -1; click(); renderBoard(); return; }
+    if (B.sel === -1) { B.sel = s; selTurned = false; click(); renderBoard(); return; }
+    if (B.sel === s)  { B.sel = -1; selTurned = false; click(); renderBoard(); return; }
+    if (selTurned)    { B.sel = s; selTurned = false; click(); renderBoard(); return; }
     const a = B.sel, b = s;
     [B.board[a], B.board[b]] = [B.board[b], B.board[a]];
     [B.rot[a],   B.rot[b]]   = [B.rot[b],   B.rot[a]];
@@ -693,6 +698,7 @@ const Chapter8 = (() => {
   function rotateSel() {
     if (S.solved || !B || B.sel < 0) return;
     B.rot[B.sel] = (B.rot[B.sel] + 1) % 4;
+    selTurned = true;
     tone({ freq: 320, dur: 0.05, type: 'triangle', vol: 0.05 });
     afterMove();
   }

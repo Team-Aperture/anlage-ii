@@ -100,6 +100,23 @@ async function seed(p, pos) {           // same instance, a chosen position; the
     check((await saved(p)).chaptersCompleted.includes('ch8'), '  the swap that finishes it completes the sector');
     check(errs.length === 0, '  no page errors'); await ctx.close(); }
 
+  console.log('\n[H] turning one fragment after another never shuffles the board; a plain second tap still swaps');
+  { const { ctx, p, errs } = await H.open(b, '/chapter8/chapter8.html', H.save({ chaptersCompleted: H.done(8) }));
+    await toBoard(p);
+    const order = () => p.evaluate(() => [...document.querySelectorAll('.rk-tile')].map(t => t.getAttribute('aria-label').match(/T-\d+/)[0]));
+    const pressed = () => p.evaluate(() => [...document.querySelectorAll('.rk-tile')].map(t => t.getAttribute('aria-pressed') === 'true'));
+    const o0 = await order();
+    await tile(p, 0); await p.locator('#rkRotate').click(); await tile(p, 1);
+    check((await order()).join() === o0.join(), '  turn tile 1, tap tile 2: nothing swapped');
+    const pr = await pressed();
+    check(pr[1] && !pr[0], '  …tile 2 is now the selected one');
+    await p.locator('#rkRotate').click(); await tile(p, 1);
+    check((await order()).join() === o0.join() && !(await pressed()).some(Boolean), '  it turns, and a tap on it lets go');
+    await tile(p, 2); await tile(p, 3);
+    const o1 = await order();
+    check(o1[2] === o0[3] && o1[3] === o0[2], '  select one, tap another: they swap as before');
+    check(errs.length === 0, '  no page errors' + (errs.length ? ': ' + errs.join(' | ') : '')); await ctx.close(); }
+
   console.log('\n[G] phones: [ DREHEN ] and [ PRÜFEN ] share the first row; the sticky row stays two rows at 360px');
   for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
     const { ctx, p, errs } = await H.open(b, '/chapter8/chapter8.html', H.save({ chaptersCompleted: H.done(8) }), { viewport: vp });
