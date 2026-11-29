@@ -901,7 +901,8 @@ const Chapter4 = (() => {
   const CLUE = {
     before:  { test:(p,c) => p[c.a] <  p[c.b], text:c => `KOLBEN ${ROMAN[c.a]} läuft vor KOLBEN ${ROMAN[c.b]}.` },
     imm:     { test:(p,c) => p[c.b] === p[c.a] + 1, text:c => `KOLBEN ${ROMAN[c.a]} läuft unmittelbar vor KOLBEN ${ROMAN[c.b]}.` },
-    gap:     { test:(p,c) => Math.abs(p[c.a] - p[c.b]) === 2, text:c => `Zwischen KOLBEN ${ROMAN[c.a]} und KOLBEN ${ROMAN[c.b]} liegt genau ein Takt.` },
+    // „…liegt genau ein Takt“ read as „one beat apart“ (neighbours) to a beta tester
+    gap:     { test:(p,c) => Math.abs(p[c.a] - p[c.b]) === 2, text:c => `Zwischen KOLBEN ${ROMAN[c.a]} und KOLBEN ${ROMAN[c.b]} läuft genau ein anderer Kolben.` },
     notadj:  { test:(p,c) => Math.abs(p[c.a] - p[c.b]) !== 1, text:c => `KOLBEN ${ROMAN[c.a]} und KOLBEN ${ROMAN[c.b]} laufen nicht direkt nacheinander.` },
     notbeat: { test:(p,c) => p[c.a] !== c.n, text:c => `KOLBEN ${ROMAN[c.a]} läuft nicht im ${c.n + 1}. Takt.` },
     edge:    { test:(p,c) => p[c.a] === 0 || p[c.a] === 3, text:c => `KOLBEN ${ROMAN[c.a]} läuft im ersten oder im letzten Takt.` },
@@ -1099,7 +1100,7 @@ const Chapter4 = (() => {
         <p class="vs-tafel-h sys-text">VERSCHLUSSTAFEL</p>
         <ol class="vs-tafel-list">
           <li>Der <b>LEITRING</b> trägt das <b>LEITZEICHEN</b>.</li>
-          <li>Von dort weiter in der <b>KOLBENFOLGE</b>, Ring für Ring.</li>
+          <li>Von dort weiter in der <b>KOLBENFOLGE</b>, Ring für Ring — jeder Kolben sitzt an dem Ring mit seiner Nummer (Kolben II an Ring II).</li>
           <li>Jeder Schritt rückt <b>ein</b> Zeichen im Zeichenkranz weiter.</li>
           <li>Die <b>LAUFRICHTUNG</b> sagt wohin: ↻ vorwärts, ↺ rückwärts.</li>
         </ol>
@@ -1479,6 +1480,7 @@ const Chapter4 = (() => {
 
   function backToWork() {
     say([
+      ...froschiLines(true),
       { speaker:'SYSTEM', text:'Hinter dem geöffneten Verschluss liegt der Durchgang zur Langstrecke.' },
       { speaker:'R-3MI',  text:'„Kommst du nicht?"' },
       { speaker:'B-RADF1SH', text:'„Nein."' },
@@ -1587,15 +1589,19 @@ const Chapter4 = (() => {
 
   /**
    * A single small familiarity beat, only if Chapter 2's Eissplitter is in
-   * the save. Missing flag → nothing happens, nothing is gated.
+   * the save. Missing flag → nothing happens, nothing is gated. It plays when
+   * the player first talks to him, or — for a player who never did — at the
+   * open lock, before "Kommst du nicht?". The save remembers it, so neither a
+   * reload nor a revisit plays it twice.
    */
-  function froschiBeat() {
-    if (S.froschiMentioned) return false;
-    let has = false;
-    try { has = !!GameEngine.state.hasFlag('has_eissplitter'); } catch(_) { has = false; }
-    if (!has) { S.froschiMentioned = true; return false; }
+  function froschiLines(atLock) {
+    if (S.froschiMentioned) return [];
     S.froschiMentioned = true;
-    say([
+    let has = false, told = false;
+    try { has = !!GameEngine.state.hasFlag('has_eissplitter'); told = !!GameEngine.state.hasFlag('splitter_noticed'); } catch(_) {}
+    if (!has || told) return [];
+    try { GameEngine.state.setFlag('splitter_noticed'); } catch(_) {}
+    const lines = [
       { speaker:'B-RADF1SH', text:'„Moment."' },
       { speaker:'SYSTEM', text:'Er schaut auf etwas, das du bei dir trägst. Nicht lange.' },
       { speaker:'B-RADF1SH', text:'„Wo hast’n den her?"' },
@@ -1604,8 +1610,14 @@ const Chapter4 = (() => {
       { speaker:'B-RADF1SH', text:'„Geht’s F-RØ5CHI gut?"' },
       { speaker:'V-TGM',  text:'"Better now."', subtitle:'Jetzt besser.' },
       { speaker:'B-RADF1SH', text:'„Gut."' },
-      { speaker:'SYSTEM', text:'Damit dreht er sich zurück zum Mechanismus.' },
-    ]);
+    ];
+    // at the lock he kneels back down a few lines later; no need to say it twice
+    return atLock ? lines : lines.concat({ speaker:'SYSTEM', text:'Damit dreht er sich zurück zum Mechanismus.' });
+  }
+  function froschiBeat() {
+    const lines = froschiLines(false);
+    if (!lines.length) return false;
+    say(lines);
     return true;
   }
 

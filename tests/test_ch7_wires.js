@@ -1,7 +1,8 @@
 /* Chapter 7's Schaltbild station in the real page, a few fresh instances:
    lighting the requested lamp TAGS is refused (and R-3MI/FAX-N say why, once),
-   a readable cable shows the swapped tag up, hint 3 names the method, and the
-   two switches with hidden routes release the anchor. */
+   the readable cable shows the swapped tag pair up, hint 3 names the method,
+   and the switches found by measuring — each switch against the lamps,
+   corrected for that one swapped pair — release the anchor. */
 'use strict';
 const H = require('./helpers');
 const PATCHED = true;
@@ -67,14 +68,17 @@ const saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('ka2_save_v1
     // hints: the third V-TGM rung names the method
     for (let k = 0; k < 3; k++) { await p.locator('#hintBtnVTGM').click({ force: true }); await p.waitForTimeout(120); await H.drain(p); }
     const hh = await p.evaluate(() => GameEngine.dialogue.history().slice(-1)[0]);
-    if (PATCHED) check(/hidden/.test(hh.text) && /verdeckter/.test(hh.subtitle || ''), `  run ${r}: third V-TGM hint names the hidden routes`);
-    // cable solver: both hidden-route switches, visible ones off
+    if (PATCHED) check(/readable switch first/.test(hh.text) && /lesbaren Führung/.test(hh.subtitle || ''), `  run ${r}: third V-TGM hint names the method`);
+    // measuring solver: the readable cable names the swapped tag pair; read
+    // every switch's lamp through that correction, switch on what feeds the request
+    const a = st0.real[visible[0]], partner = tagOf[visible[0]];
+    const termOf = s => tagOf[s] === a ? partner : tagOf[s] === partner ? a : tagOf[s];
     await allOff(p);
-    for (let s = 0; s < 4; s++) if (!visible.includes(s)) await sw(p, s);
+    for (let s = 0; s < 4; s++) if (st0.want.includes(termOf(s))) await sw(p, s);
     await commit(p);
     const fin = await saved(p);
     if (fin.anchors.displays) cableWon++;
-    check(!!fin.anchors.displays, `  run ${r}: the two hidden-route switches release the anchor`);
+    check(!!fin.anchors.displays, `  run ${r}: the measured switches release the anchor`);
     await H.drain(p); await p.waitForTimeout(200);
     check(await p.locator('#vxModal.hidden').count() === 1 && await p.locator('#sceneHotspots [aria-label="Riegelbank bedienen"]').count() === 1, `  run ${r}: modal closed, Riegelbank is next`);
     check(errs.length === 0, `  run ${r}: no page errors ${errs.join(';')}`);
@@ -83,6 +87,6 @@ const saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('ka2_save_v1
   console.log('');
   check(lampFollowerWon === 0, `  lighting the requested tags never released it (${lampFollowerWon}/${RUNS})`);
   check(crossCheckSeen === RUNS, `  a readable cable always showed a swapped tag (${crossCheckSeen}/${RUNS})`);
-  check(trustLine === RUNS && cableWon === RUNS, `  the tag line came every time (${trustLine}), the hidden pair always won (${cableWon})`);
+  check(trustLine === RUNS && cableWon === RUNS, `  the tag line came every time (${trustLine}), measuring always won (${cableWon})`);
   await b.close(); finish();
 })();

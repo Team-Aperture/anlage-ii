@@ -228,6 +228,42 @@
 /* the light line is real, readable, and deliberately not part of the rule */
 .vx-ev-dim { opacity:.55; }
 
+/* the hardware, drawn — the one source in this sector that never lies.
+   Every state is a shape (gap, break, dots), not only a colour. */
+.vx-mech { display:flex; flex-direction:column; gap:7px; margin:4px 0 8px; padding:8px 8px 6px;
+  background:var(--bg-panel); border:1px solid var(--bdr-dim); }
+.vx-m-row { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:18px; }
+.vx-m-cap { font-size:8px; letter-spacing:.08em; color:var(--text-dim); }
+/* bolt: a bar sliding towards the frame post on the right */
+.vx-m-bolt { position:relative; display:block; width:72px; height:14px; }
+.vx-m-bolt::after { content:''; position:absolute; right:0; top:-2px; width:7px; height:18px; background:#5d6670; }
+.vx-m-bolt i { position:absolute; left:2px; top:4px; height:6px; background:#c9d2da; border-radius:1px; }
+.vx-m-bolt.in  i { width:30px; }                       /* clear of the frame */
+.vx-m-bolt.out i { width:68px; }                       /* driven into the frame */
+/* cable: from the wall socket to the plug; a cut cable has a gap and frayed ends */
+.vx-m-cable { position:relative; display:block; width:72px; height:14px; }
+.vx-m-cable::after { content:''; position:absolute; right:0; top:3px; width:8px; height:8px; background:#5d6670; }
+.vx-m-cable i { position:absolute; top:6px; height:3px; background:var(--accent-faxn); }
+.vx-m-cable.ok  i:first-child { left:0; width:64px; }
+.vx-m-cable.ok  i:last-child  { display:none; }
+.vx-m-cable.cut i:first-child { left:0; width:24px; border-right:2px dotted var(--accent-faxn); }
+.vx-m-cable.cut i:last-child  { left:44px; width:20px; border-left:2px dotted var(--accent-faxn); }
+/* hinge: clean metal with a highlight, or rust with pitting */
+.vx-m-hinge { position:relative; display:block; width:14px; height:20px; border-radius:3px; margin-right:29px;
+  background:linear-gradient(90deg, #6d7781, #d6dde3 45%, #8a939c); }
+.vx-m-hinge i { display:none; }
+.vx-m-hinge.ok::after { content:''; position:absolute; left:5px; top:2px; width:2px; height:16px; background:#fff; opacity:.8; }
+.vx-m-hinge.rust { background:#7a3d17; }
+.vx-m-hinge.rust i { display:block; position:absolute; width:4px; height:4px; border-radius:50%; background:#2b1407; }
+.vx-m-hinge.rust i:nth-child(1) { left:2px; top:3px; }
+.vx-m-hinge.rust i:nth-child(2) { left:7px; top:9px; }
+.vx-m-hinge.rust i:nth-child(3) { left:3px; top:14px; }
+/* the light under the door: real, and not one of the conditions */
+.vx-m-light { display:block; width:60px; height:4px; margin-right:6px; background:#1c1d18; border-radius:2px; }
+.vx-m-light.on { background:#e8d27a; box-shadow:0 0 8px #e8d27a; }
+.vx-plate-cap { display:block; font-size:8px; letter-spacing:.12em; color:var(--text-dim); margin:2px 0 2px; }
+.vx-plate { opacity:.85; }
+
 /* the two competing claims at the finale */
 .vx-claims { display:flex; flex-direction:column; gap:6px; margin-bottom:var(--sp-sm); }
 .vx-claim { background:var(--bg-surface); border:1px solid var(--bdr-dim); padding:var(--sp-sm); }

@@ -2,7 +2,11 @@
    a real, separated mouse-down/up — the sequence that failed on Windows. */
 const H = require('./helpers');
 const { check, finish } = H.checker('ch0_ring');
-const KEYS = [['⬡','ring-left','Hexagon'],['●','ring-top','Punkt'],['▲','ring-right','Dreieck'],['■','ring-bottom','Viereck']];
+const KEYS = [['▲','ring-left','Dreieck'],['■','ring-top','Viereck'],['●','ring-right','Punkt'],['⬡','ring-bottom','Hexagon']];
+// form values (corners): reading the ring round from any mark, either way, must not spell the order
+const VAL = { '●': 1, '▲': 3, '■': 4, '⬡': 6 };
+const readings = round => { const out = []; for (let s = 0; s < 4; s++) { out.push([0,1,2,3].map(i => round[(s + i) % 4])); out.push([0,1,2,3].map(i => round[(s - i + 4) % 4])); } return out; };
+const ascending = seq => seq.every((m, i) => i === 0 || VAL[m] > VAL[seq[i - 1]]);
 (async () => {
   const b = await H.launch();
   for (const vp of [{ width: 1280, height: 900 }, { width: 360, height: 740 }]) {
@@ -14,6 +18,10 @@ const KEYS = [['⬡','ring-left','Hexagon'],['●','ring-top','Punkt'],['▲','r
       await p.waitForTimeout(200); await H.drain(p);
     }
     if (!(await p.locator('#puzzleModal:not(.hidden)').count())) { check(false, 'could not open the seal'); await ctx.close(); continue; }
+    { const door = await p.evaluate(() => ['top', 'right', 'bottom', 'left'].map(k => document.querySelector('.ph-sym-' + k).textContent.trim()));
+      const ring = await p.evaluate(() => ['top', 'right', 'bottom', 'left'].map(k => document.querySelector('.puzzle-key.ring-' + k).dataset.symbol));
+      check(!readings(door).some(ascending) && !readings(ring).some(ascending), `the order cannot be read round the ring (door ${door.join(' ')}, keys ${ring.join(' ')})`);
+      check(door.join() === ring.join(), '  and the keys sit where the marks sit on the door'); }
     for (const [sym, cls, name] of KEYS) {
       const r = await p.evaluate(c => { const btn = document.querySelector('.' + c); const a = btn.getBoundingClientRect();
         btn.classList.add('hit'); const d = btn.getBoundingClientRect(); btn.classList.remove('hit');
@@ -27,6 +35,14 @@ const KEYS = [['⬡','ring-left','Hexagon'],['●','ring-top','Punkt'],['▲','r
       check(shown.includes(sym), `${name} (${sym}) registers on a real down/up press`);
       await p.locator('#puzzleResetBtn').click({ force: true }); await p.waitForTimeout(150);
     }
+    // a wrong order: red at once, and still readable as the ORDER being wrong after the reset
+    for (const [sym, cls] of [KEYS[3], KEYS[0], KEYS[1], KEYS[2]]) { await p.locator('.' + cls).click({ force: true }); await p.waitForTimeout(80); }
+    const now = await p.locator('#puzzleStatus').innerText();
+    await p.waitForTimeout(2600);
+    const later = await p.locator('#puzzleStatus').innerText();
+    check(/NICHT ERKANNT/.test(now) && /NICHT ERKANNT · MECHANIK ZURÜCKGESETZT/.test(later), `a wrong order says so, and the reset keeps saying it (${later})`);
+    await p.locator('.' + KEYS[1][1]).click({ force: true }); await p.waitForTimeout(100);
+    check(/EINGABE: 1 \/ 4/.test(await p.locator('#puzzleStatus').innerText()), '  the next symbol starts a fresh entry');
     check(errs.length === 0, 'no page errors'); await ctx.close();
   }
   await b.close(); finish();

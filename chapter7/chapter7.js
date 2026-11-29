@@ -339,26 +339,55 @@ const Chapter7 = (() => {
   // ═══════════════════════════════════════════════════════════════
   const DOOR_LABELS = ['OFFEN', 'VERRIEGELT', 'DEFEKT', 'BEREIT', 'GESPERRT', 'WARTUNG'];
 
+  const GOOD = { bolt:'ZURÜCKGEZOGEN', cable:'ANGESCHLOSSEN', hinge:'GEFETTET' };
+  const BAD  = { bolt:'VORGESCHOBEN',  cable:'DURCHTRENNT',   hinge:'FESTGEROSTET' };
+  const PARTS = ['bolt', 'cable', 'hinge'];
+
+  /** One door's real hardware: all good, or broken in the given parts. */
+  function hardware(broken) {
+    const h = {};
+    PARTS.forEach(k => { h[k] = broken.includes(k) ? BAD[k] : GOOD[k]; });
+    return h;
+  }
+  const allGood = h => PARTS.every(k => h[k] === GOOD[k]);
+
   function buildDoors() {
     const ids = ['A', 'B', 'C'];
     const good = randInt(0, 2);
+    // The hardware is drawn and the drawing is the truth. Each door also
+    // carries a printed maintenance plaque, and the plaques are part of the
+    // sector: the working door's plaque reports a fault, one dead door's
+    // plaque reports everything fine, and the third tells the truth. Reading
+    // only the plaques therefore always picks a door that does not open.
+    const order = shuffle([0, 1, 2].filter(i => i !== good));
+    const decoy = order[0], honest = order[1];
     const doors = ids.map((id, i) => {
       const usable = i === good;
-      // Exactly one door satisfies all three mechanical conditions. The light
-      // under the door is deliberately independent of all of them.
-      let bolt, cable, hinge;
-      if (usable) { bolt = 'ZURÜCKGEZOGEN'; cable = 'ANGESCHLOSSEN'; hinge = 'GEFETTET'; }
-      else {
-        const broken = pick(['bolt', 'cable', 'hinge', 'two']);
-        bolt  = (broken === 'bolt'  || broken === 'two') ? 'VORGESCHOBEN'  : 'ZURÜCKGEZOGEN';
-        cable = (broken === 'cable' || broken === 'two') ? 'DURCHTRENNT'   : 'ANGESCHLOSSEN';
-        hinge = (broken === 'hinge')                     ? 'FESTGEROSTET'  : 'GEFETTET';
-        if (bolt === 'ZURÜCKGEZOGEN' && cable === 'ANGESCHLOSSEN' && hinge === 'GEFETTET') bolt = 'VORGESCHOBEN';
-      }
-      return { id, usable, bolt, cable, hinge, light: Math.random() < 0.5 };
+      const real = usable ? hardware([]) : hardware(pick([['bolt'], ['cable'], ['hinge'], ['bolt', 'cable'], ['cable', 'hinge']]));
+      let plate;
+      if (usable)          plate = hardware(shuffle(PARTS).slice(0, randInt(1, 2)));
+      else if (i === decoy) plate = hardware([]);
+      else                 plate = { ...real };
+      return { id, usable, ...real, plate, light: Math.random() < 0.5 };
     });
-    return { doors, good, labels: shuffle(DOOR_LABELS).slice(0, 3), tries: 0 };
+    return { doors, good, decoy, honest, labels: shuffle(DOOR_LABELS).slice(0, 3), tries: 0 };
   }
+
+  /** The hardware itself, drawn: what the bolt, the cable and the hinge are
+   *  doing. Shape carries the state (never colour alone); the aria text on
+   *  the button says the same in words. */
+  function mechHTML(x, withLight) {
+    const bolt = x.bolt === GOOD.bolt ? 'in' : 'out';
+    const cable = x.cable === GOOD.cable ? 'ok' : 'cut';
+    const hinge = x.hinge === GOOD.hinge ? 'ok' : 'rust';
+    return `<div class="vx-mech" aria-hidden="true">
+        <div class="vx-m-row"><span class="vx-m-cap sys-text">RIEGEL</span><span class="vx-m-bolt ${bolt}"><i></i></span></div>
+        <div class="vx-m-row"><span class="vx-m-cap sys-text">KABEL</span><span class="vx-m-cable ${cable}"><i></i><i></i></span></div>
+        <div class="vx-m-row"><span class="vx-m-cap sys-text">SCHARNIER</span><span class="vx-m-hinge ${hinge}"><i></i><i></i><i></i></span></div>
+        ${withLight ? `<div class="vx-m-row"><span class="vx-m-cap sys-text">UNTER DER TÜR</span><span class="vx-m-light ${x.light ? 'on' : ''}"></span></div>` : ''}
+      </div>`;
+  }
+  const mechWords = x => `Riegel ${x.bolt === GOOD.bolt ? 'zurückgezogen' : 'vorgeschoben'}, Kabel ${x.cable === GOOD.cable ? 'angeschlossen' : 'durchtrennt'}, Scharnier ${x.hinge === GOOD.hinge ? 'gefettet' : 'festgerostet'}`;
 
   function renderDoors() {
     const d = P.doors;
@@ -369,17 +398,17 @@ const Chapter7 = (() => {
         <li>das <b>Kabel angeschlossen</b> ist,</li>
         <li>das <b>Scharnier gefettet</b> ist.</li>
       </ul>
-      <p class="vx-note sys-text">DIE BESCHRIFTUNG GEHÖRT NICHT DAZU.</p>
       <div class="vx-doors">` +
       d.doors.map((x, i) =>
-        `<button class="vx-door" data-act="door" data-i="${i}" aria-label="Tür ${x.id} wählen">
+        `<button class="vx-door" data-act="door" data-i="${i}" aria-label="Tür ${x.id} wählen. Mechanik: ${mechWords(x)}.">
            <span class="vx-door-id sys-text">TÜR ${x.id}</span>
            <span class="vx-door-label">„${esc(d.labels[i])}"</span>
-           <ul class="vx-ev">
-             <li><span class="sys-text">RIEGEL</span><b>${x.bolt}</b></li>
-             <li><span class="sys-text">KABEL</span><b>${x.cable}</b></li>
-             <li><span class="sys-text">SCHARNIER</span><b>${x.hinge}</b></li>
-             <li class="vx-ev-dim"><span class="sys-text">LICHT DARUNTER</span><b>${x.light ? 'JA' : 'NEIN'}</b></li>
+           ${mechHTML(x, true)}
+           <span class="vx-plate-cap sys-text">WARTUNGSPLAKETTE</span>
+           <ul class="vx-ev vx-plate">
+             <li><span class="sys-text">RIEGEL</span><b>${x.plate.bolt}</b></li>
+             <li><span class="sys-text">KABEL</span><b>${x.plate.cable}</b></li>
+             <li><span class="sys-text">SCHARNIER</span><b>${x.plate.hinge}</b></li>
            </ul>
          </button>`).join('') +
       `</div>`;
@@ -390,21 +419,24 @@ const Chapter7 = (() => {
   // ═══════════════════════════════════════════════════════════════
   function buildWires() {
     const real = shuffle([0, 1, 2, 3]);            // real[switch] = terminal fed
-    // Two routes are readable behind the panel. The two terminals that must be
-    // powered are the ones neither readable cable reaches — so the answer
-    // follows from the one rule on the panel: each switch feeds exactly one.
-    const visible = shuffle([0, 1, 2, 3]).slice(0, 2);
+    // One route is readable behind the panel. The two terminals that must be
+    // powered are both fed by hidden routes, so the readable cable and the
+    // one-to-one rule only say which switch stays off; the other two must be
+    // measured — one switch at a time, watching the lamps.
+    const visible = [randInt(0, 3)];
     const hidden  = [0, 1, 2, 3].filter(s => !visible.includes(s));
-    const want = hidden.map(s => real[s]).sort();   // terminals that must be powered
+    const want = shuffle(hidden.map(s => real[s])).slice(0, 2).sort();   // terminals that must be powered
     // The screen lies where it matters: believing it never powers that pair.
     let fake = shuffle([0, 1, 2, 3]);
     let guard = 0;
-    while (guard++ < 60 && want.every(t => hidden.includes(fake.indexOf(t)))) fake = shuffle([0, 1, 2, 3]);
-    // Two tags on the terminal strip are swapped: a terminal a readable cable
-    // reaches, and one that must be powered. Every lamp lights honestly — the
-    // tag above it is a label, and flipping that readable cable's switch shows
-    // the tag up. lamp[slot] = the terminal whose lamp sits under tag T(slot+1).
-    const a = real[pick(visible)], b = pick(want);
+    const believed = f => want.map(t => f.indexOf(t)).map(s => real[s]).sort().join() === want.join();
+    while (guard++ < 60 && believed(fake)) fake = shuffle([0, 1, 2, 3]);
+    // Two tags on the terminal strip are swapped (FAX-N says so): the readable
+    // cable's terminal and one that must be powered. Every lamp lights
+    // honestly — flipping the readable switch lights the lamp under the other
+    // tag of the pair, and that names the swap. lamp[slot] = the terminal
+    // whose lamp sits under tag T(slot+1).
+    const a = real[visible[0]], b = pick(want);
     const lamp = [0, 1, 2, 3];
     lamp[a] = b; lamp[b] = a;
     return { real, fake, visible, want, lamp, on: [false, false, false, false], tries: 0, lampTrust: false };
@@ -425,7 +457,7 @@ const Chapter7 = (() => {
         ? `<div class="vx-map"><span>${S_(s)}</span><i>→</i><span>${T(w.real[s])}</span></div>`
         : `<div class="vx-map hidden-route"><span>${S_(s)}</span><i>→</i><span>?</span></div>`).join('') +
       `</div>
-      <p class="vx-note sys-text">JEDER SCHALTER SPEIST GENAU EINE KLEMME. JEDE KLEMME HAT GENAU EINEN SCHALTER.</p>
+      <p class="vx-note sys-text">JEDER SCHALTER SPEIST GENAU EINE KLEMME. JEDE KLEMME HAT GENAU EINEN SCHALTER.<br>AN DER KLEMMLEISTE SIND ZWEI SCHILDCHEN VERTAUSCHT (LAUT FAX-N).</p>
       <p class="vx-target">STROM MUSS LIEGEN AN: <b>${w.want.map(T).join(' UND ')}</b> — UND SONST NIRGENDS.</p>
       <div class="vx-switches">` +
       [0,1,2,3].map(s =>
@@ -451,16 +483,30 @@ const Chapter7 = (() => {
   // ANCHOR 3 — RÜCKMELDUNG. The report misnames the switch; the latch
   // that actually moves is the truth.
   // ═══════════════════════════════════════════════════════════════
+  // Bolt sets as 4-bit masks. Three switches move two bolts, one moves a
+  // single bolt, and the four together are independent: every bolt pattern
+  // has exactly one switch combination. The target always needs two or
+  // three presses, never one.
+  const bitsOf = m => [0, 1, 2, 3].filter(i => m >> i & 1);
+  function independent(rows) {
+    for (let x = 1; x < 16; x++) if (rows.reduce((acc, r, i) => (x >> i & 1) ? acc ^ r : acc, 0) === 0) return false;
+    return true;
+  }
   function buildLatches() {
-    const map = shuffle([0, 1, 2, 3]);              // map[switch] = latch toggled
+    let rows, guard = 0;
+    do {
+      rows = shuffle([1, 2, 2, 2]).map(k => shuffle([0, 1, 2, 3]).slice(0, k).reduce((m, i) => m | 1 << i, 0));
+    } while (guard++ < 200 && !independent(rows));
+    let x, mask;
+    do {
+      x = shuffle([0, 1, 2, 3]).slice(0, randInt(2, 3));
+      mask = x.reduce((m, sw) => m ^ rows[sw], 0);
+    } while (mask === 0 || rows.includes(mask));
     let report = shuffle([0, 1, 2, 3]);             // what the system claims was pressed
-    let guard = 0;
+    guard = 0;
     while (guard++ < 60 && report.some((v, i) => v === i)) report = shuffle([0, 1, 2, 3]);
-    const state = [false, false, false, false];
-    let target;
-    do { target = [0,1,2,3].map(() => Math.random() < 0.5); }
-    while (target.every(v => v === false) || target.every(v => v === true));
-    return { map, report, state, target, tries: 0, lastMoved: -1 };
+    return { moves: rows.map(bitsOf), report, state: [false, false, false, false],
+             target: [0, 1, 2, 3].map(i => !!(mask >> i & 1)), tries: 0, lastMoved: [] };
   }
 
   function renderLatches() {
@@ -480,7 +526,7 @@ const Chapter7 = (() => {
       <p class="vx-cap sys-text">IST-ZUSTAND</p>
       <div class="vx-latchrow">` +
       l.state.map((t, i) =>
-        `<div class="vx-latch ${t ? 'open' : 'shut'}${l.lastMoved === i ? ' moved' : ''}">
+        `<div class="vx-latch ${t ? 'open' : 'shut'}${l.lastMoved.includes(i) ? ' moved' : ''}">
            <span class="vx-latch-id sys-text">${R(i)}</span>
            <span class="vx-bolt"></span>
            <span class="vx-latch-state sys-text">${t ? 'ZURÜCK' : 'VOR'}</span>
@@ -503,15 +549,7 @@ const Chapter7 = (() => {
     const good = randInt(0, 2);
     const exits = ids.map((id, i) => {
       const usable = i === good;
-      let bolt, cable, hinge;
-      if (usable) { bolt = 'ZURÜCKGEZOGEN'; cable = 'ANGESCHLOSSEN'; hinge = 'GEFETTET'; }
-      else {
-        const broken = pick(['bolt', 'cable', 'hinge']);
-        bolt  = broken === 'bolt'  ? 'VORGESCHOBEN' : 'ZURÜCKGEZOGEN';
-        cable = broken === 'cable' ? 'DURCHTRENNT'  : 'ANGESCHLOSSEN';
-        hinge = broken === 'hinge' ? 'FESTGEROSTET' : 'GEFETTET';
-      }
-      return { id, usable, bolt, cable, hinge };
+      return { id, usable, ...(usable ? hardware([]) : hardware([pick(PARTS)])) };
     });
     // The system names one exit and FAX-N guesses another; the evidence names
     // a third. Neither voice is a shortcut.
@@ -531,13 +569,9 @@ const Chapter7 = (() => {
       <p class="vx-note sys-text">DIESELBE MECHANISCHE FREIGABE WIE VORHIN: RIEGEL ZURÜCK · KABEL ANGESCHLOSSEN · SCHARNIER GEFETTET.</p>
       <div class="vx-doors">` +
       x.exits.map((e, i) =>
-        `<button class="vx-door" data-act="exit" data-i="${i}" aria-label="Ausgang ${e.id} wählen">
+        `<button class="vx-door" data-act="exit" data-i="${i}" aria-label="Ausgang ${e.id} wählen. Mechanik: ${mechWords(e)}.">
            <span class="vx-door-id sys-text">AUSGANG ${e.id}</span>
-           <ul class="vx-ev">
-             <li><span class="sys-text">RIEGEL</span><b>${e.bolt}</b></li>
-             <li><span class="sys-text">KABEL</span><b>${e.cable}</b></li>
-             <li><span class="sys-text">SCHARNIER</span><b>${e.hinge}</b></li>
-           </ul>
+           ${mechHTML(e, false)}
          </button>`).join('') +
       `</div>`;
   }
@@ -567,6 +601,7 @@ const Chapter7 = (() => {
     el('vxTitle').textContent = META[key].title;
     el('vxSub').textContent   = META[key].sub;
     el('vxModal').classList.remove('hidden');
+    setStatus('', '');   // a station opens with its own readout, not the last one's ("SCHALTER 3 BETÄTIGT." at the exits)
     render();
     if (bump('open:' + key) === 1) introFor(key);
   }
@@ -611,25 +646,27 @@ const Chapter7 = (() => {
       { speaker:'R-3MI',  text:'„Deine offenbar nicht."' },
       { speaker:'FAX-N',  text:'„Deshalb schaust du jetzt hin."' },
       { speaker:'FAX-N',  text:'„Riegel, Kabel, Scharnier. Drei Sachen. Die kann man anfassen."' },
-      { speaker:'V-TGM',  text:'"Ignore the label. Compare the latch position to the power connection."', subtitle:'Ignorier das Schild. Vergleich die Riegelstellung mit dem Stromanschluss.' },
+      { speaker:'V-TGM',  text:'"Noted. Hardware, not words."', subtitle:'Notiert. Hardware, nicht Worte.' },
     ],
     wires: [
       { speaker:'SYSTEM', text:'Ein Pult mit einem Schaltbild darauf. Daneben ist die Blende abgeschraubt — man sieht die Kabel wirklich laufen.' },
       { speaker:'FAX-N',  text:'„Was der Bildschirm sagt, kann falsch sein."' },
       { speaker:'SYSTEM', text:'Pause.' },
       { speaker:'FAX-N',  text:'„Was die Maschine tut, nicht."' },
-      { speaker:'R-3MI',  text:'„Zwei Kabel sieht man gar nicht."' },
-      { speaker:'FAX-N',  text:'„Jeder Schalter speist genau eine Klemme. Mehr brauchst du nicht."' },
+      { speaker:'R-3MI',  text:'„Drei Kabel sieht man gar nicht."' },
+      { speaker:'FAX-N',  text:'„Jeder Schalter speist genau eine Klemme. Und an der Klemmleiste hat jemand zwei Schildchen vertauscht."' },
+      { speaker:'R-3MI',  text:'„Du?"' },
+      { speaker:'FAX-N',  text:'„Ich vertausch keine Schildchen. Ich bau ganze Türen."' },
     ],
     latches: [
       { speaker:'SYSTEM', text:'Vier Schalter, vier Riegel. Über der Bank hängt eine Meldezeile.' },
       { speaker:'R-3MI',  text:'„Und was ist daran jetzt kaputt?"' },
       { speaker:'FAX-N',  text:'„Drück mal einen."' },
-      { speaker:'SYSTEM', text:'R-3MI drückt einen Schalter. Ein Riegel fährt hörbar zurück.' },
+      { speaker:'SYSTEM', text:'R-3MI drückt einen Schalter. In der Bank fährt hörbar etwas zurück.' },
       { speaker:'SYSTEM', text:'SCHALTER 3 BETÄTIGT.' },
       { speaker:'R-3MI',  text:'„Ich hab die EINS gedrückt."' },
       { speaker:'FAX-N',  text:'„Ich weiß."' },
-      { speaker:'FAX-N',  text:'„Schau nicht auf die Meldung. Schau, welcher Riegel sich bewegt hat."' },
+      { speaker:'FAX-N',  text:'„Schau nicht auf die Meldung. Schau, was sich bewegt hat."' },
     ],
     exits: [
       { speaker:'SYSTEM', text:'Drei Ausgänge. Zwei Meinungen. Keine Schilder mehr — nur noch Mechanik.' },
@@ -706,9 +743,8 @@ const Chapter7 = (() => {
   // ── Anchor 3 ─────────────────────────────────────────────────
   function pressLatch(s) {
     const l = P.latches;
-    const latch = l.map[s];
-    l.state[latch] = !l.state[latch];
-    l.lastMoved = latch;
+    l.moves[s].forEach(latch => { l.state[latch] = !l.state[latch]; });
+    l.lastMoved = l.moves[s].slice();
     playSound('ch7_latch.mp3');
     tone({ freq: 190, type:'square', dur: 0.08, vol: 0.05 });
     // The report names a different switch. The latch that moved is honest.
@@ -772,7 +808,7 @@ const Chapter7 = (() => {
     const lines = [
       { speaker:'SYSTEM', text:`REFERENZANKER ${ANCHOR_NAME[key]} WIEDERHERGESTELLT.` },
       { speaker:'FAX-N',  text:'„Ha!"' },
-      { speaker:'FAX-N',  text:'„Genau so."' },
+      { speaker:'FAX-N',  text: key === 'labels' ? '„Genau so."' : key === 'displays' ? '„Siehst du."' : '„Den hab ich gern gebaut."' },
     ];
     if (key === 'labels') {
       lines.push({ speaker:'R-3MI', text:'„Also ist ab jetzt jedes Schild gelogen?"' });
@@ -783,8 +819,10 @@ const Chapter7 = (() => {
       return;
     }
     if (key === 'displays') {
-      lines.push({ speaker:'R-3MI', text:'„Warum baut man überhaupt eine falsche Tür?"' });
-      lines.push({ speaker:'FAX-N', text:'„Damit jemand merkt, dass er nur aufs Schild geschaut hat."' });
+      lines.push({ speaker:'R-3MI', text:'„Wie viele von den Dingern hast du hier eigentlich gebaut?"' });
+      lines.push({ speaker:'FAX-N', text:'„Alle, die du bisher gefunden hast."' });
+      lines.push({ speaker:'R-3MI', text:'„Und die, die ich nicht gefunden hab?"' });
+      lines.push({ speaker:'FAX-N', text:'„Die auch."' });
       lines.push({ speaker:'SYSTEM', text:'Irgendwo hinter der Wand klickt etwas, das nicht angefasst wurde.' });
       say(lines, () => { S.act = 4; save(); });
       return;
@@ -883,7 +921,7 @@ const Chapter7 = (() => {
       { speaker:'FAX-N',  text:'„Das System behauptet gerade auch, ich wäre nicht hier."' },
       { speaker:'R-3MI',  text:'„Details."' },
       { speaker:'R-3MI',  text:'„Immerhin: Manipulationsrisiko null. Wissenschaftlich bestätigt."' },
-      { speaker:'FAX-N',  text:'„Das System sagt auch, die Lampe sei aus."' },
+      { speaker:'FAX-N',  text:'„Von einem System, das mich nicht sieht."' },
       { speaker:'R-3MI',  text:'„Siehst du? Offiziell harmlos."' },
       { speaker:'R-3MI',  text:'„Und du hast hundert, V-TGM. Du bist sogar vertrauenswürdiger als ich."' },
       { speaker:'V-TGM',  text:'"That metric does not exist."', subtitle:'Diese Kennzahl gibt es nicht.' },
@@ -1182,43 +1220,43 @@ const Chapter7 = (() => {
 
   const HINTS = {
     doors: [
-      { r:{ t:'„Über jeder Tür hängt ein Schild. Ich hab aufgehört, sie zu lesen. Das war die beste Entscheidung des Tages."' },
-        v:{ t:'"A label is a claim, not a state. Read the hardware lines underneath instead."', s:'Ein Schild ist eine Behauptung, kein Zustand. Lies stattdessen die Hardwarezeilen darunter.' },
-        g:{ t:'„Was weißt du, ohne das Schild zu lesen?"' } },
-      { r:{ t:'„Riegel, Kabel, Scharnier. Und Licht. Das Licht sagt eigentlich… gar nichts, oder?"' },
-        v:{ t:'"Three conditions release a door. The light underneath is not one of them."', s:'Drei Bedingungen geben eine Tür frei. Das Licht darunter gehört nicht dazu.' },
-        g:{ t:'„Drei Sachen stehen in der Freigabe. Eine Zeile steht nur so da."' } },
-      { r:{ t:'„Also die Tür suchen, bei der alle drei Zeilen gut aussehen. Nicht zwei. Alle drei."' },
-        v:{ t:'"Exactly one door has bolt retracted AND cable connected AND hinge free. Select that one."', s:'Genau eine Tür hat Riegel zurück UND Kabel angeschlossen UND Scharnier frei. Nimm die.' },
-        g:{ t:'„Alle drei müssen stimmen. Zwei reichen nicht."' } },
+      { r:{ t:'„Über jeder Tür hängt ein Schild. Und eine Plakette. Ich hab aufgehört, beides zu lesen."' },
+        v:{ t:'"A sign is a claim, not a state. A maintenance plaque is a sign."', s:'Ein Schild ist eine Behauptung, kein Zustand. Eine Wartungsplakette ist auch ein Schild.' },
+        g:{ t:'„Was weißt du, ohne irgendwas zu lesen?"' } },
+      { r:{ t:'„Die Zeichnung und die Plakette sagen bei manchen Türen was anderes. Und das Licht sagt eigentlich… gar nichts, oder?"' },
+        v:{ t:'"The drawing is the hardware. Where it disagrees with the plaque, the drawing is right. The light is not a condition."', s:'Die Zeichnung ist die Hardware. Wo sie der Plakette widerspricht, hat die Zeichnung recht. Das Licht ist keine Bedingung.' },
+        g:{ t:'„Die Plaketten hab nicht ich geklebt. Die Scharniere hab ich eingebaut."' } },
+      { r:{ t:'„Also die Tür, bei der in der Zeichnung der Riegel weg vom Rahmen ist, das Kabel ganz und das Scharnier blank. Alle drei."' },
+        v:{ t:'"Exactly one drawing shows the bolt clear of the frame, the cable unbroken and the hinge clean. Ignore every printed word."', s:'Genau eine Zeichnung zeigt den Riegel weg vom Rahmen, das Kabel ganz und das Scharnier blank. Ignorier jedes gedruckte Wort.' },
+        g:{ t:'„Alle drei müssen in der Zeichnung stimmen. Was draufsteht, zählt nicht."' } },
     ],
     wires: [
       { r:{ t:'„Oben das schöne Bild, unten die echten Kabel. Die widersprechen sich. Klassisch."' },
-        v:{ t:'"The schematic is a drawing. The routes behind the cover are the circuit."', s:'Das Schaltbild ist eine Zeichnung. Die Führungen hinter der Blende sind der Stromkreis.' },
+        v:{ t:'"The schematic is a drawing. The route behind the cover is the circuit."', s:'Das Schaltbild ist eine Zeichnung. Die Führung hinter der Blende ist der Stromkreis.' },
         g:{ t:'„Was der Bildschirm sagt, kann falsch sein. Was die Maschine tut, nicht."' } },
-      { r:{ t:'„Zwei Kabel sieht man nicht. Aber es gibt nur vier Klemmen und jede kriegt genau einen Schalter…"' },
-        v:{ t:'"The mapping is one-to-one. Neither visible route ends at a requested terminal. Which switches does that leave?"', s:'Die Zuordnung ist eineindeutig. Keine sichtbare Führung endet an einer geforderten Klemme. Welche Schalter bleiben dann übrig?' },
-        g:{ t:'„Jeder Schalter genau eine Klemme. Was übrig bleibt, bleibt übrig."' } },
-      { r:{ t:'„Und wenn an einer Lampe was anderes steht als am Kabel: Das Kabel hat recht. Das Schildchen klebt da bloß."' },
-        v:{ t:'"Switch on the two switches whose routes are hidden; leave the visible two off. Where a lamp tag disagrees with a visible cable, the cable is right."', s:'Leg die zwei Schalter mit verdeckter Führung ein, lass die zwei sichtbaren aus. Wo ein Lampenschild einem sichtbaren Kabel widerspricht, hat das Kabel recht.' },
-        g:{ t:'„Die Lampen brennen ehrlich. Die Schildchen dran hab nicht ich geklebt."' } },
+      { r:{ t:'„Nur ein Kabel sieht man. Aber jeder Schalter macht genau eine Lampe an — ausprobieren kostet nix."' },
+        v:{ t:'"One route is readable. The others can be measured: one switch at a time, watch which lamp lights."', s:'Eine Führung ist lesbar. Die anderen kann man messen: ein Schalter nach dem anderen, schau, welche Lampe angeht.' },
+        g:{ t:'„Einschalten, schauen, ausschalten. Dann der nächste."' } },
+      { r:{ t:'„Das sichtbare Kabel zuerst! Wenn seine Lampe unter dem falschen Schildchen angeht, weißt du, welche zwei vertauscht sind."' },
+        v:{ t:'"Flip the readable switch first: the tag its lamp lights under is its swapped partner. Correct for that pair, then switch on the two switches that feed the requested terminals."', s:'Leg zuerst den Schalter mit der lesbaren Führung um: Unter welchem Schild seine Lampe angeht, das ist der vertauschte Partner. Rechne dieses Paar heraus und leg dann die zwei Schalter ein, die die geforderten Klemmen speisen.' },
+        g:{ t:'„Das Kabel, das du siehst, ist dein Eichmaß."' } },
     ],
     latches: [
       { r:{ t:'„Die Meldezeile stimmt nie. Ich hab dreimal denselben Schalter gedrückt und drei verschiedene Meldungen gekriegt."' },
-        v:{ t:'"The report names a switch. Ignore it. Watch which bolt actually moved."', s:'Die Meldung nennt einen Schalter. Ignorier sie. Sieh zu, welcher Riegel sich wirklich bewegt hat.' },
+        v:{ t:'"The report names a switch. Ignore it. Watch which bolts actually moved."', s:'Die Meldung nennt einen Schalter. Ignorier sie. Sieh zu, welche Riegel sich wirklich bewegt haben.' },
         g:{ t:'„Schau nicht auf die Meldung. Schau, was sich bewegt."' } },
-      { r:{ t:'„Jeder Schalter macht immer denselben Riegel. Man muss nur einmal ausprobieren welchen."' },
-        v:{ t:'"Each switch always toggles the same bolt. One press per switch maps all four."', s:'Jeder Schalter schaltet immer denselben Riegel. Ein Druck pro Schalter kartiert alle vier.' },
-        g:{ t:'„Einmal jeden drücken. Dann weißt du, was wohin gehört."' } },
-      { r:{ t:'„Und dann nur noch die umlegen, die falsch stehen. Zweimal drücken hebt sich auf."' },
-        v:{ t:'"Compare target to actual, then toggle only the bolts that differ."', s:'Vergleich Soll und Ist und schalte nur die Riegel um, die abweichen.' },
-        g:{ t:'„Vergleich Soll und Ist. Der Rest ist Zählen."' } },
+      { r:{ t:'„Manche Schalter bewegen zwei Riegel auf einmal. Fies. Aber immer dieselben zwei."' },
+        v:{ t:'"A switch can move more than one bolt, always the same ones. Press each once and note what moved. Pressing twice undoes it."', s:'Ein Schalter kann mehr als einen Riegel bewegen, immer dieselben. Drück jeden einmal und merk dir, was sich bewegt. Zweimal drücken hebt es auf.' },
+        g:{ t:'„Einmal jeden drücken. Merken, was sich bewegt."' } },
+      { r:{ t:'„Irgendein Riegel hängt nur an einem einzigen Schalter. Bei dem fang ich an."' },
+        v:{ t:'"One bolt is moved by a single switch only, so that switch is decided by whether the bolt must change. Fix it, then see what is still wrong."', s:'Ein Riegel wird nur von einem einzigen Schalter bewegt — ob der gedrückt wird, entscheidet also dieser Riegel. Danach schau, was noch falsch steht.' },
+        g:{ t:'„Fang bei dem Riegel an, den nur einer bewegt."' } },
     ],
     exits: [
       { r:{ t:'„Das System sagt eins, FAX-N sagt was anderes. Ich hab ein schlechtes Gefühl bei beidem."' },
-        v:{ t:'"Two claims. Neither is evidence. The release conditions are printed right there."', s:'Zwei Behauptungen. Keine davon ist ein Beleg. Die Freigabebedingungen stehen direkt da.' },
+        v:{ t:'"Two claims. Neither is evidence. The mechanics are drawn right there."', s:'Zwei Behauptungen. Keine davon ist ein Beleg. Die Mechanik ist direkt daneben gezeichnet.' },
         g:{ t:'„Ich sag dir, was ich glaube. Nicht, was ich weiß."' } },
-      { r:{ t:'„Dieselben drei Zeilen wie bei den Türen vorhin. Riegel, Kabel, Scharnier."' },
+      { r:{ t:'„Dieselben drei Teile wie bei den Türen vorhin. Riegel, Kabel, Scharnier."' },
         v:{ t:'"Apply the same mechanical test you learned at the first anchor."', s:'Wende denselben mechanischen Test an wie beim ersten Anker.' },
         g:{ t:'„Dieselbe Freigabe wie vorhin. Ich hab nichts umgebaut."' } },
       { r:{ t:'„Es kann auch keiner von beiden sein, oder? …es kann keiner von beiden sein."' },

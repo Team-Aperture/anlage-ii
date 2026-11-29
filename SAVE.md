@@ -23,9 +23,9 @@ Kein Server, kein Konto, kein Tracking.
 
 **Die Zieldaten stehen nicht im Spielstand.** Sie werden aus den
 Kalibrierungsfragmenten rekonstruiert, und nur für einen Lauf, der Sektor 08
-tatsächlich abgeschlossen hat (`GameEngine.state.zieldaten()`). Vor Version 1.1
-lagen sie als lesbares Feld `zieldaten_text` im Spielstand; die Migration
-entfernt es.
+tatsächlich abgeschlossen hat (`GameEngine.state.zieldaten()`). In Spielständen
+der Beta (Speicherformat 1–3) lagen sie als lesbares Feld `zieldaten_text`; die
+Migration entfernt es.
 
 ## Portabilität ist gewollt — Vertrauen nicht automatisch
 

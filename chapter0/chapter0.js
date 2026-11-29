@@ -864,12 +864,13 @@ const Chapter0 = (() => {
     S.failTimer = setTimeout(() => {
       S.failTimer = null;
       display?.classList.remove('wrong');
-      setStatus('MECHANIK ZURÜCKGESETZT.', '');
+      // the red NICHT ERKANNT lasts under a second; the reset keeps saying it
+      // was the order, not the machine, until the next symbol is pressed
+      setStatus('REFERENZFOLGE NICHT ERKANNT · MECHANIK ZURÜCKGESETZT.', '');
       S.sequence = [];
       S.inputLocked = false;
       setKeysLocked(false);
       updateDisplay();
-      setTimeout(() => { if (!S.sequence.length && !S.unlocked) setStatus('BEREIT.', ''); }, 700);
     }, 780);
   }
 

@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&family=Barlow:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/global.css?v=20261102">
-  <link rel="stylesheet" href="chapter0.css?v=20261102">
+  <link rel="stylesheet" href="../css/global.css?v=20261129u">
+  <link rel="stylesheet" href="chapter0.css?v=20261129u">
 </head>
 <body class="chapter-page">
 
@@ -44,10 +44,11 @@
           <div class="ph-door-ring ph-door-ring-1"></div>
           <div class="ph-door-ring ph-door-ring-2"></div>
           <div class="ph-door-ring ph-door-ring-3"></div>
-          <div class="ph-door-symbol ph-sym-top">●</div>
-          <div class="ph-door-symbol ph-sym-right">▲</div>
-          <div class="ph-door-symbol ph-sym-bottom">■</div>
-          <div class="ph-door-symbol ph-sym-left">⬡</div>
+          <!-- no reading direction from any mark may give the order away -->
+          <div class="ph-door-symbol ph-sym-top">■</div>
+          <div class="ph-door-symbol ph-sym-right">●</div>
+          <div class="ph-door-symbol ph-sym-bottom">⬡</div>
+          <div class="ph-door-symbol ph-sym-left">▲</div>
           <div class="ph-door-glow"></div>
         </div>
 
@@ -105,10 +106,10 @@
       <!-- the physical ring: glyphs sit where they sit on the door itself -->
       <div class="ring-input" id="ringInput">
         <div class="ring-plate" aria-hidden="true"></div>
-        <button class="puzzle-key ring-left"   data-symbol="⬡" aria-label="Referenz Sechseck auswählen">⬡</button>
-        <button class="puzzle-key ring-top"    data-symbol="●" aria-label="Referenz Punkt auswählen">●</button>
-        <button class="puzzle-key ring-right"  data-symbol="▲" aria-label="Referenz Dreieck auswählen">▲</button>
-        <button class="puzzle-key ring-bottom" data-symbol="■" aria-label="Referenz Viereck auswählen">■</button>
+        <button class="puzzle-key ring-left"   data-symbol="▲" aria-label="Referenz Dreieck auswählen">▲</button>
+        <button class="puzzle-key ring-top"    data-symbol="■" aria-label="Referenz Viereck auswählen">■</button>
+        <button class="puzzle-key ring-right"  data-symbol="●" aria-label="Referenz Punkt auswählen">●</button>
+        <button class="puzzle-key ring-bottom" data-symbol="⬡" aria-label="Referenz Sechseck auswählen">⬡</button>
       </div>
 
       <div class="puzzle-actions">
@@ -143,9 +144,9 @@
   </div>
 
   <!-- ── SCRIPTS ─────────────────────────────────────────────── -->
-  <script src="../js/engine.js?v=20261102"></script>
-  <script src="../js/mobile-warning.js?v=20261102"></script>
-  <script src="chapter0.js?v=20261102"></script>
+  <script src="../js/engine.js?v=20261129u"></script>
+  <script src="../js/mobile-warning.js?v=20261129u"></script>
+  <script src="chapter0.js?v=20261129u"></script>
 
 </body>
 </html>

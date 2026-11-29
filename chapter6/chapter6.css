@@ -115,6 +115,17 @@
 }
 .bb-hbtn:hover { border-color:var(--accent-asp); color:var(--accent-asp); }
 .bb-hypo-note { text-align:center; font-size:9px; color:var(--text-dim); margin:var(--sp-xs) 0 0; }
+/* the last control pair, read back: changed positions marked, each run tagged */
+.bb-ctrl { margin-top:var(--sp-sm); padding:var(--sp-sm); background:var(--bg-panel); border:1px solid var(--bdr-dim); }
+.bb-ctrl-row { display:flex; align-items:center; justify-content:center; gap:8px; padding:3px 0; flex-wrap:wrap; }
+.bb-ctrl-n { font-size:9px; color:var(--text-dim); min-width:54px; }
+.bb-ctrl-seq { display:inline-flex; gap:3px; font-size:16px; }
+.bb-cg { display:inline-block; min-width:18px; text-align:center; border-bottom:2px solid transparent; }
+.bb-cg.changed { border-bottom-color:var(--accent-warn); }
+.bb-ctrl-arrow { color:var(--text-dim); }
+.bb-ctrl-tag { font-size:9px; letter-spacing:.08em; padding:2px 6px; border:1px solid var(--bdr-mid); min-width:86px; text-align:center; }
+.bb-ctrl-tag.same { color:var(--text-secondary); }
+.bb-ctrl-tag.diff { color:var(--accent-warn); border-color:var(--accent-warn); }
 
 /* ═══════════════════════════════════════════════════════════════
    VERSUCHSPROTOKOLL — a table, not a journal

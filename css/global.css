@@ -207,6 +207,8 @@ body {
    in Chapter 0, so the access page showed a blue, underlined browser link) */
 .back-link { color: var(--text-secondary); text-decoration: none; transition: color var(--t-fast); }
 .back-link:hover, .back-link:focus-visible { color: var(--accent-system); }
+/* a sector's right-hand header group: the reactivation readout, then the way back */
+.sys-right { display: inline-flex; align-items: center; gap: var(--sp-md); white-space: nowrap; }
 @media (max-width: 640px) {
   .sys-bar { padding: var(--sp-xs) var(--sp-md); }
   .sys-bar .sys-text { font-size: 9px; }
@@ -758,6 +760,7 @@ body {
 .status-offline { color: var(--accent-r3mi); }
 .status-online  { color: var(--accent-vtgm); }
 .status-standby { color: var(--accent-warn); }
+.status-free    { color: var(--accent-r3mi); }   /* a check that has passed: steady green */
 
 /* ─── SCROLLBAR ──────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 6px; }
@@ -937,6 +940,11 @@ button.scene-prop { background: none; border: none; padding: 0; cursor: pointer;
 .prop-interactive { transition: transform var(--t-fast), filter var(--t-fast); }
 .prop-interactive:hover, .prop-interactive:focus-visible {
   transform: scale(1.06); filter: drop-shadow(0 0 9px var(--accent-system)); outline: none;
+  /* the transform/filter make the hovered object its own stacking layer at
+     z auto — below every other object's drawing (svg z-index 1), so anything
+     it overlapped painted over it, highlight and label included (the
+     Archivarm behind a shelf in Sektor 08). Pointed at, it comes forward. */
+  z-index: 2;
 }
 /* A small object is still a 48px touch target: an invisible pad centred on
    it grows the hit area, never the drawing. */

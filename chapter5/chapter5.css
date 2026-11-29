@@ -357,6 +357,14 @@ body.log-open .route-bar { opacity:0; pointer-events:none; transition:opacity .2
 .tm-link { width:14px; height:1px; background:var(--bdr-mid); }
 .tm-segs { display:flex; flex-direction:column; gap:8px; }
 .tm-seg { background:var(--bg-surface); border:1px solid var(--bdr-dim); padding:var(--sp-sm); }
+/* the route log, read back at the terminal */
+.tm-log { background:var(--bg-panel); border:1px solid var(--bdr-dim); padding:6px var(--sp-sm); margin-bottom:var(--sp-sm); }
+.tm-log-h { font-size:8px; letter-spacing:.14em; color:var(--accent-tflon); margin:0 0 4px; }
+.tm-log ul { list-style:none; margin:0; padding:0; }
+.tm-log li { display:flex; gap:8px; font-size:11px; color:var(--text-secondary); padding:2px 0; border-bottom:1px solid var(--bdr-dim); }
+.tm-log li:last-child { border-bottom:none; }
+.tm-log li .sys-text { flex:0 0 auto; min-width:150px; font-size:9px; color:var(--text-dim); }
+@media (max-width: 480px) { .tm-log li { flex-direction:column; gap:0; } .tm-log li .sys-text { min-width:0; } }
 .tm-lab { display:block; font-size:9px; letter-spacing:.14em; color:var(--accent-tflon); margin-bottom:6px; }
 .tm-opts { display:flex; flex-direction:column; gap:5px; }
 .tm-opt {

@@ -23,6 +23,9 @@ const saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('ka2_save_v1
 
 (async () => {
   const b = await H.launch();
+  { const src = H.fs.readFileSync(H.path.join(H.ROOT, 'chapter4/chapter4.js'), 'utf8');
+    const gap = (src.match(/\n\s*gap:[^\n]*/) || [''])[0];
+    check(!/liegt genau ein Takt/.test(gap) && /läuft genau ein anderer Kolben/.test(gap), 'the gap clue says „genau ein anderer Kolben“ (no „liegt genau ein Takt“, which read as neighbours)'); }
 
   console.log('\n[A] a checkpoint with nothing solved resumes at the bench, not at the arrival');
   { const { ctx, p, errs } = await H.open(b, '/chapter4/chapter4.html', seed(MODS({ pattern: { solved: false, output: null, opened: 1, fails: 0 } })));
@@ -77,6 +80,7 @@ const saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('ka2_save_v1
       timing:  { solved: true, output: [0, 1, 2, 3], opened: 1, fails: 0 }, orient: { solved: true, output: 1, opened: 1, fails: 0 } })));
     await p.waitForTimeout(2000); await H.drain(p);
     await hs(p, 'Zentralverschluss untersuchen'); await H.drain(p);
+    check(/jeder Kolben sitzt an dem Ring mit seiner Nummer/.test(await p.locator('#modModal .vs-tafel').innerText()), '  the lock says which ring a piston belongs to');
     for (const [r, n] of [[0, 3], [2, 1], [3, 2]]) for (let i = 0; i < n; i++) await act(p, `[data-act="f-ring"][data-ring="${r}"]`);
     await act(p, '[data-act="f-check"]'); await p.waitForTimeout(300);
     const s1 = await saved(p);
@@ -86,6 +90,39 @@ const saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('ka2_save_v1
     check(await weiter.count() === 1, '  the OPTIONAL reply menu offers [ WEITER ]');
     await weiter.click(); await p.waitForTimeout(200); await H.drain(p); await p.waitForTimeout(400);
     check(await p.locator('#chapterComplete:not(.hidden)').count() === 1, '  and the ending runs on to the card');
+    check(errs.length === 0, '  no page errors'); await ctx.close(); }
+
+  console.log('\n[F] the Eissplitter: noticed at the open lock if the player never talked to him — and only ever once');
+  const SOLVED = MODS({
+    pattern: { solved: true, output: 1, opened: 1, fails: 0 }, weight: { solved: true, output: 2, opened: 1, fails: 0 },
+    timing:  { solved: true, output: [0, 1, 2, 3], opened: 1, fails: 0 }, orient: { solved: true, output: 1, opened: 1, fails: 0 } });
+  const withSplitter = (talked) => { const sv = seed(SOLVED); sv.flags = { has_eissplitter: true }; sv.chapterState.ch4.froschiMentioned = talked; return sv; };
+  const openLock = async p => {
+    await hs(p, 'Zentralverschluss untersuchen'); await H.drain(p);
+    for (const [r, n] of [[0, 3], [2, 1], [3, 2]]) for (let i = 0; i < n; i++) await act(p, `[data-act="f-ring"][data-ring="${r}"]`);
+    await act(p, '[data-act="f-check"]'); await p.waitForTimeout(300); await H.drain(p); await p.waitForTimeout(300);
+    await p.locator('.choice-btn', { hasText: 'WEITER' }).click(); await p.waitForTimeout(200); await H.drain(p); await p.waitForTimeout(400); };
+  const hist = p => p.evaluate(() => GameEngine.dialogue.history().map(l => l.text));
+  { const { ctx, p, errs } = await H.open(b, '/chapter4/chapter4.html', withSplitter(false));
+    await p.waitForTimeout(2000); await H.drain(p);
+    await openLock(p);
+    const h = await hist(p), a = h.indexOf('„Geht’s F-RØ5CHI gut?"'), k = h.indexOf('„Kommst du nicht?"');
+    check(a >= 0 && k > a, '  never talked to him: he asks about F-RØ5CHI at the lock, before „Kommst du nicht?"');
+    check(!h.includes('Damit dreht er sich zurück zum Mechanismus.'), '  without turning back to the mechanism twice');
+    check((await saved(p)).flags.splitter_noticed === true && await p.locator('#chapterComplete:not(.hidden)').count() === 1, '  remembered in the save; the ending still reaches the card');
+    check(errs.length === 0, '  no page errors ' + errs.join(';')); await ctx.close(); }
+  { const { ctx, p, errs } = await H.open(b, '/chapter4/chapter4.html', withSplitter(false));
+    await p.waitForTimeout(2000); await H.drain(p);
+    await p.locator('#bradfishIcon').click(); await p.waitForTimeout(200); await H.drain(p);
+    check((await hist(p)).includes('„Wo hast’n den her?"'), '  talked to him first: he notices it then, as before');
+    await openLock(p);
+    check((await hist(p)).filter(t => t === '„Wo hast’n den her?"').length === 1, '  and the lock does not repeat it');
+    check(errs.length === 0, '  no page errors'); await ctx.close(); }
+  { const sv = seed(null, ['ch0', 'ch1', 'ch2', 'ch3', 'ch4']); sv.flags = { has_eissplitter: true, splitter_noticed: true };
+    const { ctx, p, errs } = await H.open(b, '/chapter4/chapter4.html', sv);
+    await p.waitForTimeout(2000); await H.drain(p);
+    await p.locator('#bradfishIcon').click(); await p.waitForTimeout(200); await H.drain(p);
+    check(!(await hist(p)).includes('„Wo hast’n den her?"'), '  a revisit after he noticed it: not again');
     check(errs.length === 0, '  no page errors'); await ctx.close(); }
 
   console.log('\n[E] revisit: solved readouts show no empty value; the SEKTOR 05 door leads on');

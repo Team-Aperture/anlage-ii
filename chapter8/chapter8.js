@@ -679,10 +679,15 @@ const Chapter8 = (() => {
     prettyButImpossible();
   }
 
+  // A tile that was just turned stays selected, so it can be turned again.
+  // Tapping another tile then means "now that one", not "swap these two":
+  // turning one fragment after another must never shuffle the board.
+  let selTurned = false;
   function selectTile(s) {
     if (S.solved) { inspect(s); return; }
-    if (B.sel === -1) { B.sel = s; click(); renderBoard(); return; }
-    if (B.sel === s)  { B.sel = -1; click(); renderBoard(); return; }
+    if (B.sel === -1) { B.sel = s; selTurned = false; click(); renderBoard(); return; }
+    if (B.sel === s)  { B.sel = -1; selTurned = false; click(); renderBoard(); return; }
+    if (selTurned)    { B.sel = s; selTurned = false; click(); renderBoard(); return; }
     const a = B.sel, b = s;
     [B.board[a], B.board[b]] = [B.board[b], B.board[a]];
     [B.rot[a],   B.rot[b]]   = [B.rot[b],   B.rot[a]];
@@ -693,6 +698,7 @@ const Chapter8 = (() => {
   function rotateSel() {
     if (S.solved || !B || B.sel < 0) return;
     B.rot[B.sel] = (B.rot[B.sel] + 1) % 4;
+    selTurned = true;
     tone({ freq: 320, dur: 0.05, type: 'triangle', vol: 0.05 });
     afterMove();
   }
@@ -823,7 +829,9 @@ const Chapter8 = (() => {
                  aria:'Aktenregal', fn:() => examine('shelf') });
     addHotspot({ prop:'c8_katalog', x:74, y:44, w:16, h:22, label:'KATALOGMASCHINE',
                  aria:'Katalogmaschine', fn:() => examine('katalog') });
-    addHotspot({ prop:'c8_arm', x:56, y:20, w:16, h:24, label:'ARCHIVARM',
+    // over the table it hangs from, clear of both shelf stacks (at x 56 its
+    // highlight and label vanished behind the stack at 63–73)
+    addHotspot({ prop:'c8_arm', x:42, y:20, w:16, h:24, label:'ARCHIVARM',
                  aria:'Archivarm', fn:() => examine('arm') });
   }
 
@@ -863,7 +871,29 @@ const Chapter8 = (() => {
     const pool = SCENE_LINES[key];
     if (!pool) return;
     const n = bump('ex:' + key);
-    say(pool[Math.min(n - 1, pool.length - 1)]);
+    const lines = pool[Math.min(n - 1, pool.length - 1)];
+    say(key === 'shelf' ? lines.concat(luxFireCard()) : lines);
+  }
+
+  /** Kapitel 3 callback. A player who asked L-UX about the fire behind him
+   *  ("Schon seit vorhin." — "Doch.") finds the report filed on the shelf,
+   *  once. Latched before it plays, so a reload never repeats it. */
+  function luxFireCard() {
+    let due = false;
+    try { due = GameEngine.state.hasFlag('lux_fire') && !GameEngine.state.hasFlag('lux_fire_filed'); } catch (_) {}
+    if (!due) return [];
+    try { GameEngine.state.setFlag('lux_fire_filed'); } catch (_) {}
+    return [
+      { speaker:'SYSTEM',  text:'Obenauf liegt eine frische Karteikarte. SEKTOR 03 — STÖRUNGSMELDUNG: BRAND HINTER DER BEOBACHTUNGSPLATTFORM.' },
+      { speaker:'R-3MI',   text:'„…Moment. Und das Feuer?"' },
+      { speaker:'AGN-H3R', text:'„Steht drunter. L-UX hat nachgetragen."' },
+      { speaker:'SYSTEM',  text:'Darunter, in einem sehr knappen Kürzel: „Aus."' },
+      { speaker:'SYSTEM',  text:'Eine Zeile tiefer: „Seit vorhin."' },
+      { speaker:'R-3MI',   text:'„Seit WANN ist vorhin?!"' },
+      { speaker:'AGN-H3R', text:'„Hab ich auch nachgefragt. Keine Antwort. Ich hab’s unter V abgelegt."' },
+      { speaker:'R-3MI',   text:'„V?"' },
+      { speaker:'AGN-H3R', text:'„Wie vorhin."' },
+    ];
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -1194,7 +1224,7 @@ const Chapter8 = (() => {
       + '<dl class="cc-check-rows">'
       + '<dt>HAUPTPROTOKOLL</dt><dd class="ok">VOLLSTÄNDIG</dd>'
       + '<dt>REAKTIVIERUNG</dt><dd class="ok">100 %</dd>'
-      + `<dt>FREMDSIGNALE ARCHIVIERT</dt><dd class="${complete ? 'ok' : 'part'}">${have} / ${total}</dd>`
+      + `<dt>FREMDSIGNALE ARCHIVIERT${complete ? '' : ' · OPTIONAL'}</dt><dd class="${complete ? 'ok' : 'part'}">${have} / ${total}</dd>`
       + (complete
           ? '<dt>SATZ</dt><dd class="found">VOLLSTÄNDIG</dd>'
             + '<dt>QUERVERWEIS</dt><dd class="found">GEFUNDEN</dd>'
@@ -1207,7 +1237,10 @@ const Chapter8 = (() => {
       + (complete
           ? '<p class="cc-check-say">AGN-H3R: „Alle fünf stammen aus demselben Quellbereich. Der Bereich existiert nicht im Lageplan."<br>'
             + 'R-3MI: „Dann gibt’s ihn nicht."<br>AGN-H3R: „Das habe ich nicht gesagt."</p>'
-          : '<p class="cc-check-say">AGN-H3R: „Da fehlen Fragmente."<br>R-3MI: „Von was?"<br>'
+          // a beta tester read „Da fehlen Fragmente“ as „the goal is not
+          // reached yet“ — it is; what is missing is something else
+          : '<p class="cc-check-say">AGN-H3R: „Die Zieldaten stimmen. Damit seid ihr fertig."<br>'
+            + 'AGN-H3R: „Da fehlen nur noch Fragmente. Nicht fürs Ziel — für etwas anderes."<br>R-3MI: „Für was?"<br>'
             + 'AGN-H3R: „Wenn ich das wüsste, wären sie keine Fragmente."</p>');
     // the report belongs with the readout, above the buttons; anything the
     // report offers appears underneath them
@@ -1245,7 +1278,7 @@ const Chapter8 = (() => {
       + '<p class="rk-final-lead sys-text">HAUPTPROTOKOLL: VOLLSTÄNDIG · REAKTIVIERUNG: 100 %</p>'
       + '<div class="cc-coords-label sys-text">ZIELDATEN</div>'
       + `<div class="cc-coords-value">${esc(z)}</div>`
-      + `<p class="rk-final-sig sys-text">FREMDSIGNALE ARCHIVIERT: ${have} / ${total}</p>`
+      + `<p class="rk-final-sig sys-text">FREMDSIGNALE ARCHIVIERT: ${have} / ${total}${have >= total ? '' : ' · OPTIONAL'}</p>`
       + (have >= total
           ? '<p class="rk-final-x sys-text">QUERVERWEIS: GEFUNDEN · ZUGANG: MÖGLICH</p>'
             + '<a class="ka-btn cc-unknown visible" href="../chapter9/chapter9.html">[ ??? BETRETEN ]</a>'

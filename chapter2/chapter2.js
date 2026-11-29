@@ -977,7 +977,10 @@ const Chapter2 = (() => {
       return;
     }
 
-    setP1Status('Beinahe — passt nicht ganz. Probier andere Werte.', 'warn');
+    // Close: say which dial already sits, so the last step is reasoning, not dialling at random.
+    setP1Status(tempDiff <= TOLERANCE ? `Beinahe — die Temperatur passt, der Druck noch nicht.`
+              : pressDiff <= TOLERANCE ? `Beinahe — der Druck passt, die Temperatur noch nicht.`
+              : 'Beinahe — beides noch nicht ganz.', 'warn');
     renderP1(); reactP1('miss', idx);
   }
 

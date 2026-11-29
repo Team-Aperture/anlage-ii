@@ -39,6 +39,12 @@
     statusEl.textContent = text;
     statusEl.className   = 'access-status sys-text' + (type ? ' ' + type : '');
   }
+  // The system bar blinks PRÜFUNG while the signature is checked; once it is
+  // through, it says so, steady and green, instead of checking forever.
+  function systemCleared() {
+    const s = document.getElementById('sysStatus');
+    if (s) { s.textContent = 'FREIGEGEBEN'; s.className = 'status-free'; }
+  }
 
   // ─── already through this door ─────────────────────────────
   // A run that has started (or an older save that passed the old gate) goes
@@ -49,6 +55,7 @@
       || (st.get('chaptersCompleted') || []).length > 0;
     if (!started) return false;
     setStatus('TESTSIGNATUR BEREITS ERFASST. WEITERLEITUNG…', 'success');
+    systemCleared();
     card.classList.add('verified');
     verifyBtn.disabled = true;
     setTimeout(() => { window.location.href = 'chapter0/chapter0.html'; }, 1200);
@@ -91,6 +98,7 @@
     setTimeout(() => {
       goBtn.classList.add('visible');
       goBtn.focus();
+      systemCleared();
     }, fast ? 600 : 620 * REVEAL.length + 700);
   }
 

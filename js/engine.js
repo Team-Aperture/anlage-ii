@@ -17,7 +17,7 @@ const GameEngine = (() => {
   'use strict';
 
   const SAVE_KEY = 'ka2_save_v1';
-  const VERSION  = '1.0.0-pre';   // what the game calls itself; NOT the save schema
+  const VERSION  = '1.1.0';       // what the game calls itself (Release 1.1); NOT the save schema
 
   // ═══════════════════════════════════════════════════════════════
   // STATE MANAGER
@@ -588,6 +588,28 @@ const GameEngine = (() => {
 
     const inChapter = () => /\/chapter\d+\//.test(location.pathname);
     const root = () => (inChapter() ? '../' : '');
+
+    // Every sector's header carries a way back to the menu. Sektor 00 and the
+    // access page always had one; from Sektor 01 on there was only the
+    // browser's back button. Every sector resumes from its checkpoint, so
+    // leaving is safe. Idempotent; a header that has its own link keeps it.
+    function menuLink() {
+      if (!inChapter()) return;
+      const bar = document.querySelector('.sys-bar');
+      if (!bar || bar.querySelector('.back-link')) return;
+      const link = document.createElement('a');
+      link.className = 'back-link sys-text sys-menu';
+      link.href = root() + 'index.html';
+      link.textContent = '[ MENÜ ]';
+      link.setAttribute('aria-label', 'Zurück zum Hauptmenü');
+      const prog = bar.querySelector('#reactProgress');
+      if (prog) {
+        const right = document.createElement('span');
+        right.className = 'sys-right';
+        prog.replaceWith(right);
+        right.append(prog, link);
+      } else bar.appendChild(link);
+    }
     function href(id) {
       const n = id.replace('ch', '');
       return `${root()}chapter${n}/chapter${n}.html`;
@@ -767,7 +789,7 @@ const GameEngine = (() => {
     return {
       CHAPTERS, PCT, href, canEnter, require, lockScreen,
       currentChapter, nextChapter, allDone, resumeHref, reactivationPct,
-      signalsFound, allSignals, isRevisit, missingSignal, returnBar, mainProgress,
+      signalsFound, allSignals, isRevisit, missingSignal, returnBar, mainProgress, menuLink,
     };
   })();
 
@@ -2260,6 +2282,7 @@ const GameEngine = (() => {
         </div>
       `;
       while (frag.firstChild) document.body.appendChild(frag.firstChild);
+      try { progress.menuLink(); } catch (_) {}
 
       document.querySelectorAll('#robotIcons .robot-icon').forEach(b =>
         b.addEventListener('click', () => {
@@ -2803,6 +2826,8 @@ const GameEngine = (() => {
       }
     }
     const wake = () => audio.resume();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { try { progress.menuLink(); } catch (_) {} });
+    else { try { progress.menuLink(); } catch (_) {} }
     document.addEventListener('pointerdown', wake);
     document.addEventListener('keydown', wake);
 
