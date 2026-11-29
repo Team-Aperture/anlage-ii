@@ -110,6 +110,7 @@ const Chapter6 = (() => {
   let bbMode = 'test';    // 'test' | 'predict' | 'final'
   let draft = [0,1,3];    // current input under the player's hand
   let lastRun = null;
+  let lastCtrl = null;   // the last control pair, read back in the panel
   let predictOut = [0,0,0];
   let finalOut = [[0,0,0],[0,0,0]];
   let compare = [];       // selected protocol rows
@@ -492,6 +493,33 @@ const Chapter6 = (() => {
     }).join('') + `</div>`;
   }
 
+  /** The last control pair, side by side: what changed, and whether each run
+   *  still follows the first rule. Reading the experiment is the player's
+   *  work; doing the bookkeeping for it is not. */
+  function ctrlReadout() {
+    const c = lastCtrl;
+    if (!c) return '';
+    const NAMES = { order:'REIHENFOLGE', kind:'SYMBOLART', dupe:'DOPPELUNG', count:'ANZAHL RUNDER' };
+    const rule1 = x => applyPerm(x, PERMS[S.rule.p1]);
+    const rows = [c.a, c.b].map(t => ({ t, same: sameSeq(t.out, rule1(t.inp)) }));
+    const changed = [0, 1, 2].filter(i => c.a.inp[i] !== c.b.inp[i]).map(i => i + 1);
+    const glyphs = (seq, mark) => seq.map((v, i) => `<span class="bb-cg${mark && changed.includes(i + 1) ? ' changed' : ''}">${SYMS[v].g}</span>`).join('');
+    const verdict = rows[0].same === rows[1].same
+      ? 'Beide Läufe verhalten sich gleich — diese Änderung allein schaltet nichts um.'
+      : 'Nur einer der beiden weicht ab — diese Änderung schaltet die zweite Regel.';
+    return `
+        <div class="bb-ctrl" aria-live="polite">
+          <p class="bb-cap sys-text">LETZTER KONTROLLVERSUCH · ${NAMES[c.kind]} · GEÄNDERT: STELLE ${changed.join(' + ') || '—'}</p>
+          ${rows.map(r => `<div class="bb-ctrl-row">
+              <span class="bb-ctrl-n sys-text">${r.t.n}</span>
+              <span class="bb-ctrl-seq">${glyphs(r.t.inp, true)}</span><span class="bb-ctrl-arrow">→</span>
+              <span class="bb-ctrl-seq">${glyphs(r.t.out, false)}</span>
+              <span class="bb-ctrl-tag sys-text ${r.same ? 'same' : 'diff'}">${r.same ? 'WIE REGEL 1' : 'ANDERS'}</span>
+            </div>`).join('')}
+          <p class="bb-hypo-note">${verdict}</p>
+        </div>`;
+  }
+
   function renderBlackbox() {
     if (bbMode === 'predict') {
       return `
@@ -531,10 +559,12 @@ const Chapter6 = (() => {
           <button class="bb-hbtn" data-act="hyp" data-k="count">[ ANZAHL RUNDER ]</button>
         </div>
         <p class="bb-hypo-note">Die Kammer fährt zwei Läufe, die sich nur darin unterscheiden.</p>
+        ${ctrlReadout()}
       </div>` : '';
 
     return `
       <p class="bb-task sys-text">DIAGNOSESTUFE ${S.phase} — FREIER VERSUCH</p>
+      ${S.phase >= 2 ? `<p class="bb-note">Bei manchen Eingaben stellt der Kasten anders um. Finde heraus, <b>wann</b> das passiert — und <b>wie</b> er dann umstellt. Wenn du beides vorhersagen kannst: [ MODELL BESTÄTIGEN ].</p>` : ''}
       <p class="bb-cap sys-text">EINGABE — ANTIPPEN SCHALTET WEITER</p>
       ${symRow(draft, 'd-slot', 'in')}
       <div class="bb-inline">
@@ -805,9 +835,10 @@ const Chapter6 = (() => {
     const a = runTest(base, label);
     const b = runTest(other, label);
     lastRun = b;
+    lastCtrl = { kind, a, b };
     compare = [];
     playSound('ch6_thunk.mp3');
-    setStatus('bbStatus', `${a.n} UND ${b.n} ABGESCHLOSSEN — IM PROTOKOLL VERGLEICHEN.`, 'ok');
+    setStatus('bbStatus', `${a.n} UND ${b.n} ABGESCHLOSSEN — UNTEN GEGENÜBERGESTELLT, AUCH IM PROTOKOLL.`, 'ok');
     renderBB();
     if (bump('ctrl') === 1) {
       say([
