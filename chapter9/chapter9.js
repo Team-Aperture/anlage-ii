@@ -468,15 +468,25 @@ const Chapter9 = (() => {
     return pts.join(' ');
   }
 
+  // The receiver is the brightest thing in the room, so it is often the first
+  // one touched. It only lines up once the three records have been read: they
+  // carry the timestamps it syncs against — and they are where R-3MI keeps
+  // changing the subject, which the warning needs behind it to land.
   function openSignal() {
     if (S.signalDone) { replayWarning(); return; }
     openCard('sgModal');
     renderSignal(false);
+    const early = recordsDone() < 3;
     if (bump('sig') === 1) {
       say([
         { speaker:'SYSTEM', text:'Der Empfänger hat fünf Kanäle mitgeschnitten und nie einen davon verworfen. Sie laufen nebeneinander her, alle leicht gegeneinander verschoben.' },
         { speaker:'V-TGM',  text:'"Five recordings, one source. They only make sense together."', subtitle:'Fünf Aufzeichnungen, eine Quelle. Sie ergeben nur zusammen einen Sinn.' },
-      ]);
+      ].concat(early ? [
+        { speaker:'V-TGM',  text:'"They need a reference to line up. The records in this room carry the timestamps."', subtitle:'Sie brauchen eine Referenz, um sich auszurichten. Die Akten in diesem Raum haben die Zeitstempel.' },
+        { speaker:'R-3MI',  text:'„Oder wir lassen das einfach. Ist bestimmt nur Rauschen."' },
+      ] : []));
+    } else if (early && bump('sig-early') === 1) {
+      say([{ speaker:'V-TGM', text:'"Still no reference. The records first."', subtitle:'Immer noch keine Referenz. Erst die Akten.' }]);
     }
   }
   function closeSignal() { closeCard('sgModal'); }
@@ -497,16 +507,17 @@ const Chapter9 = (() => {
         <p class="sg-text">${esc(d.text)}</p>
       </div>`).join('');
     const st = el('sgStatus');
+    const ready = recordsDone() >= 3;
     if (st) {
-      st.textContent = synced ? 'KOHÄRENZ: 100 %' : 'KOHÄRENZ: —';
-      st.className = 'puzzle-status sys-text' + (synced ? ' ok' : '');
+      st.textContent = synced ? 'KOHÄRENZ: 100 %' : ready ? 'KOHÄRENZ: —' : `KEINE REFERENZ — AKTEN ${recordsDone()} / 3`;
+      st.className = 'puzzle-status sys-text' + (synced ? ' ok' : ready ? '' : ' warn');
     }
     const b = el('sgSync');
-    if (b) { b.disabled = synced; b.textContent = synced ? '[ SYNCHRON ]' : '[ SYNCHRONISIEREN ]'; }
+    if (b) { b.disabled = synced || !ready; b.textContent = synced ? '[ SYNCHRON ]' : '[ SYNCHRONISIEREN ]'; }
   }
 
   function synchronise() {
-    if (S.signalDone) return;
+    if (S.signalDone || recordsDone() < 3) return;
     S.signalDone = true;
     S.act = 3;
     save();
