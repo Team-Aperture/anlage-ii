@@ -386,6 +386,10 @@ button.ka-btn:disabled { opacity:.3; pointer-events:none; }
   margin-bottom: 4px;
   transition: all var(--t-mid);
 }
+/* Pflanze 03 is „de Kleine“: her icon is drawn smaller, so the card that
+   matches F-RØ5CHI's description is visible even if the talk was skipped.
+   A transform, so the three cards keep the same layout. */
+.thaw-plant[data-plant="2"] .plant-state { transform: scale(0.6); transform-origin: 50% 75%; }
 .thaw-plant.bloomed .plant-state { color: var(--accent-r3mi); }
 .thaw-plant.burnt   .plant-state { color: var(--accent-vtgm); }
 

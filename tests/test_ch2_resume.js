@@ -39,6 +39,10 @@ const base = { thawState: PARTIAL, metFroschi: true, plantsStudied: true, orgelN
     await p.locator('#sceneHotspots [aria-label="Wasserorgel bedienen"]').first().click({ force: true }); await p.waitForTimeout(150); await H.drain(p); await p.waitForTimeout(200);
     check(await p.locator('#puzzle1Modal:not(.hidden)').count() === 1, '  the organ opens the Tau-Sequenz');
     check(await p.evaluate(() => document.getElementById('sceneWrapper').inert === true && document.activeElement?.classList.contains('puzzle-card')), '  the scene is inert and the card has focus');
+    { const h = await p.evaluate(() => [...document.querySelectorAll('.thaw-plant .plant-state')].map(e => e.getBoundingClientRect().height));
+      const names = await p.evaluate(() => [...document.querySelectorAll('.thaw-plant .plant-name')].map(e => Math.round(e.getBoundingClientRect().top)));
+      check(h[2] < h[1] * 0.8 && Math.abs(h[0] - h[1]) < 1, `  „de Kleine" (Pflanze 03) has the smaller icon: ${h.map(Math.round).join(' / ')} px`);
+      check(names[0] === names[1] && names[1] === names[2], '  and the three cards still line up'); }
     await p.locator('#puzzle1Modal .ka-btn', { hasText: 'ZURÜCK ]' }).click(); await p.waitForTimeout(150);
     check(await p.locator('#puzzle1Modal:not(.hidden)').count() === 0 && await p.evaluate(() => document.getElementById('sceneWrapper').inert === false), '  [ ZURÜCK ] leaves it and frees the scene');
     await p.locator('#sceneHotspots [aria-label="Wasserorgel bedienen"]').first().click({ force: true }); await p.waitForTimeout(300);
