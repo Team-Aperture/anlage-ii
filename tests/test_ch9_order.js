@@ -37,5 +37,14 @@ const drained = async p => { for (let i = 0; i < 4; i++) { await H.drain(p); awa
   await p.locator('#sgSync').click(); await p.waitForTimeout(2600); await drained(p);
   check((await hist(p)).some(t => /er autorisiert dich/.test(t)), '  the warning plays');
   check(errs.length === 0, '  no page errors ' + errs.join(';'));
-  await ctx.close(); await b.close(); finish();
+  await ctx.close();
+
+  console.log('\n[C] when the radios break through, all seven guests are heard');
+  { const src = H.fs.readFileSync(H.path.join(H.ROOT, 'chapter9/chapter9.js'), 'utf8');
+    const burst = src.slice(src.indexOf('const BURST = ['), src.indexOf('];', src.indexOf('const BURST = [')));
+    const who = [...burst.matchAll(/speaker:'([^']+)'/g)].map(m => m[1]);
+    const guests = ['F-RØ5CHI', 'L-UX', 'B-RADF1SH', 'T-FLON14', 'ASP-1024', 'FAX-N', 'AGN-H3R'];
+    check(guests.every(g => who.includes(g)) && who.length === 7, `  seven voices, one per sector (${who.join(', ')})`);
+    check(/Alle sieben auf einmal/.test(src) && !/Alle fünf auf einmal/.test(src), '  and the line before them says „Alle sieben"'); }
+  await b.close(); finish();
 })();

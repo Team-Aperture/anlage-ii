@@ -989,8 +989,15 @@ const Chapter5 = (() => {
       <div class="tm-map">` +
       ['14-D','14-E','14-F','14-G','14-H','14-I'].map((n, i) =>
         `<span class="tm-node${i === 5 ? ' end' : ''}">${n}</span>${i < 5 ? '<span class="tm-link"></span>' : ''}`).join('') +
-      `</div>
-      <div class="tm-segs">` +
+      `</div>` +
+      // the walk as it was written down on the way — a beta tester never
+      // connected the [ PROTOKOLL ] button with this terminal
+      (S.log.length ? `
+      <div class="tm-log">
+        <p class="tm-log-h sys-text">DEIN STRECKENPROTOKOLL — UNTERWEGS AUFGEZEICHNET</p>
+        <ul>` + S.log.map(e => `<li><span class="sys-text">${esc(e.code)}</span><span>${esc(e.text)}</span></li>`).join('') + `</ul>
+      </div>` : '') +
+      `<div class="tm-segs">` +
       t.segs.map(s =>
         `<div class="tm-seg">
            <span class="tm-lab sys-text">${esc(s.label)}</span>
@@ -1597,16 +1604,22 @@ const Chapter5 = (() => {
   function terminalCommit() {
     const t = inst.terminal;
     if (t.segs.some(s => !t.choice[s.id])) { setStatus('ES FEHLEN NOCH ABSCHNITTE.', 'warn'); return; }
-    const ok = t.segs.every(s => t.choice[s.id] === s.ok);
-    if (!ok) {
+    const wrong = t.segs.filter(s => t.choice[s.id] !== s.ok).length;
+    if (wrong) {
       t.tries++;
-      setStatus('TRASSE NICHT DURCHGÄNGIG. ABSCHNITTE PRÜFEN.', 'error');
+      // how many, never which: the protocol on the panel says which
+      const N = ['', 'EIN', 'ZWEI', 'DREI', 'VIER', 'FÜNF'], n = ['', 'Einer', 'Zwei', 'Drei', 'Vier', 'Fünf'];
+      setStatus(`TRASSE NICHT DURCHGÄNGIG — ${N[wrong]} VON ${t.segs.length} ABSCHNITTEN ${wrong === 1 ? 'STIMMT' : 'STIMMEN'} NICHT.`, 'error');
       tone({ freq: 125, type:'sawtooth', dur: 0.2, vol: 0.07 });
       if (t.tries % 2 === 1) {
-        say([
+        say(wrong === 1 ? [
           { speaker:'T-FLON14', text:'„Einer davon stimmt nicht."' },
           { speaker:'R-3MI',  text:'„Welcher?"' },
-          { speaker:'T-FLON14', text:'„Der, den ihr nicht gelaufen seid."' },
+          { speaker:'T-FLON14', text:'„Der, den ihr nicht gelaufen seid. Steht in eurem Protokoll."' },
+        ] : [
+          { speaker:'T-FLON14', text:`„${n[wrong]} davon stimmen nicht."` },
+          { speaker:'R-3MI',  text:'„Welche?"' },
+          { speaker:'T-FLON14', text:'„Die, die ihr nicht gelaufen seid. Steht in eurem Protokoll."' },
         ]);
       }
       return;

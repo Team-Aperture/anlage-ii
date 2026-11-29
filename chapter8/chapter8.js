@@ -829,7 +829,9 @@ const Chapter8 = (() => {
                  aria:'Aktenregal', fn:() => examine('shelf') });
     addHotspot({ prop:'c8_katalog', x:74, y:44, w:16, h:22, label:'KATALOGMASCHINE',
                  aria:'Katalogmaschine', fn:() => examine('katalog') });
-    addHotspot({ prop:'c8_arm', x:56, y:20, w:16, h:24, label:'ARCHIVARM',
+    // over the table it hangs from, clear of both shelf stacks (at x 56 its
+    // highlight and label vanished behind the stack at 63–73)
+    addHotspot({ prop:'c8_arm', x:42, y:20, w:16, h:24, label:'ARCHIVARM',
                  aria:'Archivarm', fn:() => examine('arm') });
   }
 
@@ -1222,7 +1224,7 @@ const Chapter8 = (() => {
       + '<dl class="cc-check-rows">'
       + '<dt>HAUPTPROTOKOLL</dt><dd class="ok">VOLLSTÄNDIG</dd>'
       + '<dt>REAKTIVIERUNG</dt><dd class="ok">100 %</dd>'
-      + `<dt>FREMDSIGNALE ARCHIVIERT</dt><dd class="${complete ? 'ok' : 'part'}">${have} / ${total}</dd>`
+      + `<dt>FREMDSIGNALE ARCHIVIERT${complete ? '' : ' · OPTIONAL'}</dt><dd class="${complete ? 'ok' : 'part'}">${have} / ${total}</dd>`
       + (complete
           ? '<dt>SATZ</dt><dd class="found">VOLLSTÄNDIG</dd>'
             + '<dt>QUERVERWEIS</dt><dd class="found">GEFUNDEN</dd>'
@@ -1235,7 +1237,10 @@ const Chapter8 = (() => {
       + (complete
           ? '<p class="cc-check-say">AGN-H3R: „Alle fünf stammen aus demselben Quellbereich. Der Bereich existiert nicht im Lageplan."<br>'
             + 'R-3MI: „Dann gibt’s ihn nicht."<br>AGN-H3R: „Das habe ich nicht gesagt."</p>'
-          : '<p class="cc-check-say">AGN-H3R: „Da fehlen Fragmente."<br>R-3MI: „Von was?"<br>'
+          // a beta tester read „Da fehlen Fragmente“ as „the goal is not
+          // reached yet“ — it is; what is missing is something else
+          : '<p class="cc-check-say">AGN-H3R: „Die Zieldaten stimmen. Damit seid ihr fertig."<br>'
+            + 'AGN-H3R: „Da fehlen nur noch Fragmente. Nicht fürs Ziel — für etwas anderes."<br>R-3MI: „Für was?"<br>'
             + 'AGN-H3R: „Wenn ich das wüsste, wären sie keine Fragmente."</p>');
     // the report belongs with the readout, above the buttons; anything the
     // report offers appears underneath them
@@ -1273,7 +1278,7 @@ const Chapter8 = (() => {
       + '<p class="rk-final-lead sys-text">HAUPTPROTOKOLL: VOLLSTÄNDIG · REAKTIVIERUNG: 100 %</p>'
       + '<div class="cc-coords-label sys-text">ZIELDATEN</div>'
       + `<div class="cc-coords-value">${esc(z)}</div>`
-      + `<p class="rk-final-sig sys-text">FREMDSIGNALE ARCHIVIERT: ${have} / ${total}</p>`
+      + `<p class="rk-final-sig sys-text">FREMDSIGNALE ARCHIVIERT: ${have} / ${total}${have >= total ? '' : ' · OPTIONAL'}</p>`
       + (have >= total
           ? '<p class="rk-final-x sys-text">QUERVERWEIS: GEFUNDEN · ZUGANG: MÖGLICH</p>'
             + '<a class="ka-btn cc-unknown visible" href="../chapter9/chapter9.html">[ ??? BETRETEN ]</a>'

@@ -746,7 +746,9 @@ const Chapter3 = (() => {
   const TASK_TEXT = {
     1: 'Das Array pulst im Gleichtakt — bis auf eine Ausnahme. Welche Blende ist wann ausgeschert?',
     2: 'Wie verhalten sich B, C und D zu A?',
-    3: 'Zwei Eichmessungen — keine reicht für sich allein. Wende die Regel auf die neue Messung an.',
+    // The mechanic is named (a beta tester brute-forced this stage without
+    // ever finding it); which colour takes which rank stays the deduction.
+    3: 'Jede Farbe antwortet immer mit demselben Rang aus dem Reiz: dem stärksten, dem mittleren oder dem schwächsten Wert. Welche Farbe welchen? Das zeigen erst beide Eichmessungen zusammen. Dann stell die neue Messung ein.',
   };
 
   // ─── The observable event for each stage (generated per attempt) ───

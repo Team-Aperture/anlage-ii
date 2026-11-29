@@ -901,7 +901,8 @@ const Chapter4 = (() => {
   const CLUE = {
     before:  { test:(p,c) => p[c.a] <  p[c.b], text:c => `KOLBEN ${ROMAN[c.a]} läuft vor KOLBEN ${ROMAN[c.b]}.` },
     imm:     { test:(p,c) => p[c.b] === p[c.a] + 1, text:c => `KOLBEN ${ROMAN[c.a]} läuft unmittelbar vor KOLBEN ${ROMAN[c.b]}.` },
-    gap:     { test:(p,c) => Math.abs(p[c.a] - p[c.b]) === 2, text:c => `Zwischen KOLBEN ${ROMAN[c.a]} und KOLBEN ${ROMAN[c.b]} liegt genau ein Takt.` },
+    // „…liegt genau ein Takt“ read as „one beat apart“ (neighbours) to a beta tester
+    gap:     { test:(p,c) => Math.abs(p[c.a] - p[c.b]) === 2, text:c => `Zwischen KOLBEN ${ROMAN[c.a]} und KOLBEN ${ROMAN[c.b]} läuft genau ein anderer Kolben.` },
     notadj:  { test:(p,c) => Math.abs(p[c.a] - p[c.b]) !== 1, text:c => `KOLBEN ${ROMAN[c.a]} und KOLBEN ${ROMAN[c.b]} laufen nicht direkt nacheinander.` },
     notbeat: { test:(p,c) => p[c.a] !== c.n, text:c => `KOLBEN ${ROMAN[c.a]} läuft nicht im ${c.n + 1}. Takt.` },
     edge:    { test:(p,c) => p[c.a] === 0 || p[c.a] === 3, text:c => `KOLBEN ${ROMAN[c.a]} läuft im ersten oder im letzten Takt.` },
@@ -1099,7 +1100,7 @@ const Chapter4 = (() => {
         <p class="vs-tafel-h sys-text">VERSCHLUSSTAFEL</p>
         <ol class="vs-tafel-list">
           <li>Der <b>LEITRING</b> trägt das <b>LEITZEICHEN</b>.</li>
-          <li>Von dort weiter in der <b>KOLBENFOLGE</b>, Ring für Ring.</li>
+          <li>Von dort weiter in der <b>KOLBENFOLGE</b>, Ring für Ring — jeder Kolben sitzt an dem Ring mit seiner Nummer (Kolben II an Ring II).</li>
           <li>Jeder Schritt rückt <b>ein</b> Zeichen im Zeichenkranz weiter.</li>
           <li>Die <b>LAUFRICHTUNG</b> sagt wohin: ↻ vorwärts, ↺ rückwärts.</li>
         </ol>

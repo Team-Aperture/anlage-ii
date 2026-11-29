@@ -28,4 +28,8 @@ for (let t = 0; t < N; t++) { const ev = M.buildCalibration(); const rank = perm
   if (perms.some(w => ev.examples.every(ex => M.rankResponse(ex, rank).every((v, c) => v === ex[w[c]])))) { wiring++; bad('the fixed-wiring reading fits both passes: ' + JSON.stringify(ev.examples)); }
   const want = M.rankResponse(ev.target, rank); for (const ex of ev.examples) { const o = M.rankResponse(ex, rank); if (o.every((v, i) => v === want[i])) copyWins++; } }
 console.log(`\nSPEKTRUM — ${N} instances\n   wrong shape (A=5,2,2-like / B=4,4,1-like / target distinct): ${wrongShape}\n   a single pass sufficed: ${oneSuffices}\n   A+B ambiguous: ${ambiguous}\n   copying an example wins: ${copyWins}\n   the fixed-wiring reading fits both passes: ${wiring}`);
+// the stage names its mechanic: each colour takes one rank — which one is the deduction
+const task3 = (SRC.match(/\n\s*3: '([^']+)',/) || [])[1] || '';
+if (!/Rang/.test(task3) || !/stärksten/.test(task3) || !/schwächsten/.test(task3)) bad('the stage-3 task does not say that each colour takes one rank');
+console.log(`   the stage-3 task names the rank rule: ${/Rang/.test(task3) ? 'yes' : 'NO'}`);
 console.log(`\n${fail ? fail + ' FINDING(S)' : 'AUDIT CLEAN'}`); process.exit(fail ? 1 : 0);

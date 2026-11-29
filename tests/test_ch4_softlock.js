@@ -23,6 +23,9 @@ const saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('ka2_save_v1
 
 (async () => {
   const b = await H.launch();
+  { const src = H.fs.readFileSync(H.path.join(H.ROOT, 'chapter4/chapter4.js'), 'utf8');
+    const gap = (src.match(/\n\s*gap:[^\n]*/) || [''])[0];
+    check(!/liegt genau ein Takt/.test(gap) && /läuft genau ein anderer Kolben/.test(gap), 'the gap clue says „genau ein anderer Kolben“ (no „liegt genau ein Takt“, which read as neighbours)'); }
 
   console.log('\n[A] a checkpoint with nothing solved resumes at the bench, not at the arrival');
   { const { ctx, p, errs } = await H.open(b, '/chapter4/chapter4.html', seed(MODS({ pattern: { solved: false, output: null, opened: 1, fails: 0 } })));
@@ -77,6 +80,7 @@ const saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('ka2_save_v1
       timing:  { solved: true, output: [0, 1, 2, 3], opened: 1, fails: 0 }, orient: { solved: true, output: 1, opened: 1, fails: 0 } })));
     await p.waitForTimeout(2000); await H.drain(p);
     await hs(p, 'Zentralverschluss untersuchen'); await H.drain(p);
+    check(/jeder Kolben sitzt an dem Ring mit seiner Nummer/.test(await p.locator('#modModal .vs-tafel').innerText()), '  the lock says which ring a piston belongs to');
     for (const [r, n] of [[0, 3], [2, 1], [3, 2]]) for (let i = 0; i < n; i++) await act(p, `[data-act="f-ring"][data-ring="${r}"]`);
     await act(p, '[data-act="f-check"]'); await p.waitForTimeout(300);
     const s1 = await saved(p);

@@ -801,6 +801,8 @@ const Chapter9 = (() => {
   const BURST = [
     { speaker:'F-RØ5CHI', text:'„Heast— bei mir sperrt si—"', subtitle:'Hör mal — bei mir sperrt sich—' },
     { speaker:'L-UX',     text:'„Die Kanäle werden umgeleitet. Nicht von—"' },
+    { speaker:'B-RADF1SH', text:'„Mein Verschluss rastet ein. Ohne mich—"' },
+    { speaker:'T-FLON14', text:'„Strecke vierzehn geht aus. Station für Stat—"' },
     { speaker:'ASP-1024', text:'„Das ist kein Test."' },
     { speaker:'FAX-N',    text:'„Das bin diesmal nicht—"' },
     { speaker:'AGN-H3R',  text:'„Archivzugriff—"' },
@@ -810,7 +812,7 @@ const Chapter9 = (() => {
     if (S.burstSeen) { afterBurst(); return; }
     S.burstSeen = true;
     save();
-    const lines = [{ speaker:'SYSTEM', text:'Die Sprechverbindungen der anderen Sektoren brechen gleichzeitig durch. Alle fünf auf einmal, alle mittendrin.' }]
+    const lines = [{ speaker:'SYSTEM', text:'Die Sprechverbindungen der anderen Sektoren brechen gleichzeitig durch. Alle sieben auf einmal, alle mittendrin.' }]
       .concat(BURST)
       .concat([{ speaker:'SYSTEM', text:'EXTERNE EINHEITEN: STUMMGESCHALTET.' }]);
     say(lines, afterBurst);

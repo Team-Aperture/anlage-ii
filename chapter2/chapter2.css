@@ -407,6 +407,23 @@ button.ka-btn:disabled { opacity:.3; pointer-events:none; }
   font-style: italic;
   min-height: 14px;
 }
+/* F-RØ5CHI's word on each plant, in her own dialect — no numbers */
+.plant-note {
+  margin-top: 4px;
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--accent-froschi);
+  opacity: .85;
+}
+.thaw-plant.bloomed .plant-note { opacity: .45; }
+.thaw-rule {
+  text-align: center;
+  font-size: 9px;
+  letter-spacing: .08em;
+  line-height: 1.5;
+  color: var(--text-dim);
+  margin: 0 0 var(--sp-sm);
+}
 
 /* Ambient temp */
 .ambient-display {

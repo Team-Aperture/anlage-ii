@@ -98,6 +98,10 @@ async function seed(p, pos) {           // same instance, a chosen position; the
     check(await coh(p) === 'UNGEPRÜFT', '  (unchecked)');
     await swap(p, 3, 8); await p.waitForTimeout(400);
     check((await saved(p)).chaptersCompleted.includes('ch8'), '  the swap that finishes it completes the sector');
+    // the end card with signals still missing must not read as „not there yet“
+    for (let i = 0; i < 40 && !(await p.locator('.cc-check.visible').count()); i++) { await H.drain(p); await p.waitForTimeout(300); }
+    const chk = await p.locator('.cc-check').innerText().catch(() => '');
+    check(/Damit seid ihr fertig/.test(chk) && /Nicht fürs Ziel/.test(chk) && /OPTIONAL/i.test(chk), '  the end card says the goal is reached; the missing signals are optional and „für etwas anderes"');
     check(errs.length === 0, '  no page errors'); await ctx.close(); }
 
   console.log('\n[H] turning one fragment after another never shuffles the board; a plain second tap still swaps');

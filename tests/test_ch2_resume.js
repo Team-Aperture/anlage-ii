@@ -43,6 +43,18 @@ const base = { thawState: PARTIAL, metFroschi: true, plantsStudied: true, orgelN
       const names = await p.evaluate(() => [...document.querySelectorAll('.thaw-plant .plant-name')].map(e => Math.round(e.getBoundingClientRect().top)));
       check(h[2] < h[1] * 0.8 && Math.abs(h[0] - h[1]) < 1, `  „de Kleine" (Pflanze 03) has the smaller icon: ${h.map(Math.round).join(' / ')} px`);
       check(names[0] === names[1] && names[1] === names[2], '  and the three cards still line up'); }
+    { const notes = await p.evaluate(() => [...document.querySelectorAll('.thaw-plant .plant-note')].map(e => e.textContent));
+      const rule = await p.evaluate(() => document.querySelector('.thaw-rule')?.textContent || '');
+      check(notes.length === 3 && /koid/.test(notes[0]) && /Kälte/.test(notes[1]) && /Kleine/.test(notes[2]) && !notes.join('').match(/\d/), `  F-RØ5CHI's word on each plant is on the card, without numbers`);
+      check(/ZUERST/.test(rule) && /ZULETZT/.test(rule), '  and the Tauprotokoll rule sits above the dials'); }
+    { // a near miss names the dial that already sits: Pflanze 02 wants about 4 / 6
+      const sel = async () => { for (let i = 0; i < 3 && !/PFLANZE 02/.test(await p.locator('#thawSelected').innerText()); i++) await p.locator('button[onclick="Chapter2.thawSelect(1)"]').click(); };
+      await sel();
+      await p.locator('button[onclick="Chapter2.thawTemp(1)"]').click();                       // 4 — sits
+      await p.locator('button[onclick="Chapter2.thawPressure(1)"]').click();                   // 4 — two off
+      await p.locator('button[onclick="Chapter2.thawApply()"]').click(); await p.waitForTimeout(150);
+      const st = await p.locator('#puzzle1Status').innerText(), selNow = await p.locator('#thawSelected').innerText();
+      check(/Temperatur passt, der Druck noch nicht/i.test(st), `  a near miss says which dial already sits (${selNow}: "${st}")`); }
     await p.locator('#puzzle1Modal .ka-btn', { hasText: 'ZURÜCK ]' }).click(); await p.waitForTimeout(150);
     check(await p.locator('#puzzle1Modal:not(.hidden)').count() === 0 && await p.evaluate(() => document.getElementById('sceneWrapper').inert === false), '  [ ZURÜCK ] leaves it and frees the scene');
     await p.locator('#sceneHotspots [aria-label="Wasserorgel bedienen"]').first().click({ force: true }); await p.waitForTimeout(300);
