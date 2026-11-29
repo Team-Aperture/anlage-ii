@@ -863,7 +863,29 @@ const Chapter8 = (() => {
     const pool = SCENE_LINES[key];
     if (!pool) return;
     const n = bump('ex:' + key);
-    say(pool[Math.min(n - 1, pool.length - 1)]);
+    const lines = pool[Math.min(n - 1, pool.length - 1)];
+    say(key === 'shelf' ? lines.concat(luxFireCard()) : lines);
+  }
+
+  /** Kapitel 3 callback. A player who asked L-UX about the fire behind him
+   *  ("Schon seit vorhin." — "Doch.") finds the report filed on the shelf,
+   *  once. Latched before it plays, so a reload never repeats it. */
+  function luxFireCard() {
+    let due = false;
+    try { due = GameEngine.state.hasFlag('lux_fire') && !GameEngine.state.hasFlag('lux_fire_filed'); } catch (_) {}
+    if (!due) return [];
+    try { GameEngine.state.setFlag('lux_fire_filed'); } catch (_) {}
+    return [
+      { speaker:'SYSTEM',  text:'Obenauf liegt eine frische Karteikarte. SEKTOR 03 — STÖRUNGSMELDUNG: BRAND HINTER DER BEOBACHTUNGSPLATTFORM.' },
+      { speaker:'R-3MI',   text:'„…Moment. Und das Feuer?"' },
+      { speaker:'AGN-H3R', text:'„Steht drunter. L-UX hat nachgetragen."' },
+      { speaker:'SYSTEM',  text:'Darunter, in einem sehr knappen Kürzel: „Aus."' },
+      { speaker:'SYSTEM',  text:'Eine Zeile tiefer: „Seit vorhin."' },
+      { speaker:'R-3MI',   text:'„Seit WANN ist vorhin?!"' },
+      { speaker:'AGN-H3R', text:'„Hab ich auch nachgefragt. Keine Antwort. Ich hab’s unter V abgelegt."' },
+      { speaker:'R-3MI',   text:'„V?"' },
+      { speaker:'AGN-H3R', text:'„Wie vorhin."' },
+    ];
   }
 
   // ═══════════════════════════════════════════════════════════════

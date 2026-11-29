@@ -174,6 +174,7 @@ const Chapter3 = (() => {
         btn.dataset.used = '1';
         c.seen = true;
         hideChoices();
+        if (c.latch) { try { c.latch(); } catch (_) {} }   // before the lines (house rule)
         say(c.lines || [], () => { if (cfg.onPick) cfg.onPick(c.key); });
       });
       btns.appendChild(btn);
@@ -368,7 +369,8 @@ const Chapter3 = (() => {
       { speaker:'SYSTEM',text:'Pause.' },
       { speaker:'R-3MI', text:'„Er ist heute sehr gesprächig."' },
     ] },
-    { key:'fire', label:'[ Brennt das hinter dir? ]', lines:[
+    // remembered for good: the archive in Kapitel 8 has the report on file
+    { key:'fire', label:'[ Brennt das hinter dir? ]', latch: () => GameEngine.state.setFlag('lux_fire'), lines:[
       { speaker:'SYSTEM',text:'L-UX schaut kurz nach hinten.' },
       { speaker:'L-UX',  text:'„Ja."' },
       { speaker:'SYSTEM',text:'Pause.' },
