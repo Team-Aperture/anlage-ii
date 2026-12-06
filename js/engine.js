@@ -6,7 +6,7 @@
  * Modules:
  *   GameEngine.state        — Save / Load / Flags / Chapters
  *   GameEngine.achievements — Achievement tracking + toast
- *   GameEngine.signals      — Signalnischen (The Transmission)
+ *   GameEngine.signals      — Signalnischen (the five foreign signals)
  *   GameEngine.dialogue     — Dialogue / cutscene system
  *   GameEngine.scene        — Scene + clickable hotspots
  *   GameEngine.puzzle       — Puzzle validation framework
@@ -465,8 +465,8 @@ const GameEngine = (() => {
   // ═══════════════════════════════════════════════════════════════
   const calibration = (() => {
     const MAIN = [
-      '0061000f001f', '0006008600160006', '000d0013000d', '00740074006400f3',
-      '006b000e006b', '00620062006200e2', '007900690069', '004e005000500050',
+      '0061000f001b', '000f008600160006', '000d0013000c', '00760073006400f3',
+      '006b000e006b', '00620063006000e2', '007900690061', '004e005300530054',
     ];
     function piece(list, j, step, base) {
       const t = list[j] || '';
@@ -903,7 +903,7 @@ const GameEngine = (() => {
 
 
   // ═══════════════════════════════════════════════════════════════
-  // SIGNALNISCHEN  —  The Transmission tie-in
+  // SIGNALNISCHEN  —  the five foreign signals
   // ═══════════════════════════════════════════════════════════════
   const signals = (() => {
 
@@ -912,31 +912,31 @@ const GameEngine = (() => {
         id: 'sig_01', chapter: 3, number: '01 / 05',
         title: 'Übertragung 01',
         text:  '…nicht alles, was hilft, will retten. zwei einheiten hören mit…',
-        source: 'The Transmission // Fragment 01',
+        source: 'Unbekannter Sender // Fragment 01',
       },
       {
         id: 'sig_02', chapter: 4, number: '02 / 05',
         title: 'Übertragung 02',
         text:  '…der braune kasten sendet noch. interne freigabe erloschen. von innen geht das nicht mehr…',
-        source: 'The Transmission // Fragment 02',
+        source: 'Unbekannter Sender // Fragment 02',
       },
       {
         id: 'sig_03', chapter: 5, number: '03 / 05',
         title: 'Übertragung 03',
         text:  '…die zahlen stimmen nicht mit der karte überein. es braucht eine testsignatur von außen. die alte gilt noch…',
-        source: 'The Transmission // Fragment 03',
+        source: 'Unbekannter Sender // Fragment 03',
       },
       {
         id: 'sig_04', chapter: 6, number: '04 / 05',
         title: 'Übertragung 04',
         text:  '…sie hören zu. beide. seit anfang an. wenn sie dich führen…',
-        source: 'The Transmission // Fragment 04',
+        source: 'Unbekannter Sender // Fragment 04',
       },
       {
         id: 'sig_05', chapter: 7, number: '05 / 05',
         title: 'Übertragung 05',
         text:  '…bei vollständiger reaktivierung bleibt nur der externe weg. fünf fragmente. hoffnung verbleibt…',
-        source: 'The Transmission // Fragment 05',
+        source: 'Unbekannter Sender // Fragment 05',
       },
     ];
 
@@ -997,7 +997,7 @@ const GameEngine = (() => {
         panel.innerHTML = `
           <div class="overlay-card">
             <h2 class="overlay-title">SIGNALNISCHEN</h2>
-            <p class="overlay-subtitle sys-text">OPTIONALE ARCHIVFRAGMENTE // THE TRANSMISSION</p>
+            <p class="overlay-subtitle sys-text">OPTIONALE ARCHIVFRAGMENTE // UNBEKANNTER SENDER</p>
             <div class="overlay-content" id="signalList"></div>
             <button class="ka-btn" onclick="GameEngine.closeOverlay()">[ SCHLIESSEN ]</button>
           </div>`;
@@ -2613,11 +2613,6 @@ const GameEngine = (() => {
             <p class="cr-guests cr-testers">${BETA_TESTERS.map(n => `<span>${String(n).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]))}</span>`).join('<br>')}</p>
             <p class="cr-body">Vielen Dank fürs Testen, für Rückmeldungen und dafür, die Anlage
               vor der Veröffentlichung auf die Probe zu stellen.</p>
-          </section>
-
-          <section class="cr-block">
-            <h3 class="cr-head sys-text">THE TRANSMISSION</h3>
-            <p class="cr-quote">„…Hoffnung verbleibt…"</p>
           </section>
 
           <section class="cr-block cr-foot">
