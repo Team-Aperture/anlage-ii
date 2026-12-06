@@ -28,7 +28,7 @@ const Chapter9 = (() => {
   // ZIELDATEN — CONFIRMED FROM OUTSIDE
   // There is exactly one target in this game, and it is reconstructed in
   // Chapter 8. This chamber does not hand out a second one: the remainder of
-  // the transmission independently names the same place, which is the point —
+  // the foreign signal independently names the same place, which is the point —
   // it is the only part of the target that does not come from R-3MI and V-TGM.
   //
   // The authorisation on file from the first Anlage. Part II never asks for
@@ -847,13 +847,13 @@ const Chapter9 = (() => {
 
   // ═══════════════════════════════════════════════════════════════
   // WHAT THE SENDER LEFT OUTSIDE
-  // The last section of the transmission was never addressed to the Anlage,
+  // The last section of the foreign signal was never addressed to the Anlage,
   // so the Anlage's new owners have no say over it. It does not name a new
   // place — it names the same one, which is the only reason to believe it.
   // ═══════════════════════════════════════════════════════════════
   function remainder() {
     CH.hideChoices();
-    // The last of the transmission and the coordinates it confirms are not
+    // The last of the foreign signal and the coordinates it confirms are not
     // interrupted by anything.
     try { GameEngine.toasts.hold(); } catch (_) {}
     S.ziel = zielData();

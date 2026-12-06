@@ -531,7 +531,7 @@
   // ─── PROGRESS INDICATOR ──────────────────────────────────────
   // Three separate readings, never blended into one percentage: how many
   // sectors are behind the player, how much of the facility is actually
-  // running, and how much of the transmission has been heard.
+  // running, and how much of the foreign signal has been heard.
   function updateChapterProgress() {
     const progressEl = document.getElementById('chapterProgress');
     if (!progressEl || typeof GameEngine === 'undefined') return;

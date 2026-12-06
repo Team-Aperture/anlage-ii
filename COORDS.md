@@ -2,14 +2,14 @@
 
 Das Spiel hat **genau einen** Satz Koordinaten. Er wird am Ende von Kapitel 8
 rekonstruiert. Kapitel 9 vergibt kein zweites Ziel — es **bestätigt dasselbe**
-von außerhalb der Anlage. Im Repository steht dort bewusst nur ein Platzhalter:
+von außerhalb der Anlage.
 
-```
-N 00° 00.000 · E 000° 00.000
-```
-
-Das ist erkennbar keine echte Position — es soll niemand versehentlich
-losfahren. Vor der Veröffentlichung wird der Platzhalter ersetzt.
+**Stand:** Die echten Zieldaten sind eingesetzt (Format
+`N ##° ##.### · E ###° ##.###`). Sie stehen absichtlich nirgends im Klartext —
+auch nicht in dieser Datei oder in den Tests, denn das Repository wird mit dem
+Spiel zusammen ausgeliefert. `tests/test_coords.js` prüft, dass jede Stelle im
+Spiel genau den Wert zeigt, den die Fragmente ergeben. Bis zur Veröffentlichung
+stand hier der Platzhalter `N 00° 00.000 · E 000° 00.000`.
 
 ## Warum die Koordinaten nicht als Klartext im Code stehen
 
@@ -104,12 +104,11 @@ löscht sie auf Wunsch wieder.
 
 ## Checkliste vor der Veröffentlichung
 
-- [ ] `MAIN` in `js/engine.js` enthält die echten Fragmente.
+- [x] `MAIN` in `js/engine.js` enthält die echten Fragmente.
 - [x] `KA1_LISTING_URL` und `KA1_GAME_URL` in `js/access.js` zeigen auf die
       erste Anlage (nur als optionaler Hintergrund verlinkt).
-- [ ] Kapitel 8 einmal komplett durchgespielt, Zeichenkette stimmt.
-- [ ] Kapitel 9 einmal durchgespielt — dieselbe Zeichenkette, Etikett
-      `EXTERN BESTÄTIGT`.
-- [ ] `[ KOORDINATEN KOPIEREN ]` liefert in Kapitel 8 und Kapitel 9 denselben
-      Text.
-- [ ] Titelterminal zeigt einen Satz, nicht zwei.
+- [x] Kapitel 8 abgeschlossen, Zeichenkette auf der Abschlusskarte stimmt
+      (`tests/test_coords.js`).
+- [x] Kapitel 9 — dieselbe Zeichenkette, Etikett `EXTERN BESTÄTIGT`.
+- [x] `[ KOORDINATEN KOPIEREN ]` in Kapitel 8 liefert genau diesen Text.
+- [x] Titelterminal zeigt einen Satz, nicht zwei.

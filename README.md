@@ -106,7 +106,7 @@ nothing that was meant to be observed is remembered on the player's behalf.
 ## Signalnischen
 
 Five optional fragments, one each in chapters 3–7. Alone each is a scrap of a
-degraded transmission; together they are a single warning, and Chapter 9 is
+degraded signal; together they are a single warning, and Chapter 9 is
 where they become one. They are never required for the coordinates.
 
 ---
@@ -116,7 +116,7 @@ where they become one. They are never required for the coordinates.
 **There is exactly one set.** The Zieldaten are reconstructed at the end of
 Chapter 8, regardless of how many fragments were found.
 
-Chapter 9 does not hand out a second target. The remainder of the transmission
+Chapter 9 does not hand out a second target. The remainder of the signal
 names the *same* place — which is the whole point of it: it is the only part of
 the target that does not come from R-3MI and V-TGM, so it is what tells the
 player the two of them did not invent it. Mechanically it is the same string
