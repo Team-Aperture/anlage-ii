@@ -101,4 +101,27 @@ function checker(name) {
   return { check, finish };
 }
 
-module.exports = { BASE, ROOT, ALL, SIG, save, done, open, drain, settled, checker, lastLine, step, launch: () => chromium.launch(), localSecret, fs, path };
+// The local Zentralsystem (tests/tools/zentral-local.js): the real server code
+// with synthetic coordinates. Started on demand, shared by every suite.
+const ZENTRAL = 'http://127.0.0.1:8787';
+async function zentralUp() { try { const r = await fetch(ZENTRAL + '/v1/status'); return r.ok; } catch (_) { return false; } }
+async function ensureZentral() {
+  if (await zentralUp()) return;
+  const { spawn } = require('child_process');
+  spawn(process.execPath, [path.join(__dirname, 'tools', 'zentral-local.js')], { detached: true, stdio: 'ignore' }).unref();
+  for (let i = 0; i < 100 && !(await zentralUp()); i++) await new Promise(r => setTimeout(r, 100));
+  if (!(await zentralUp())) throw new Error('local Zentralsystem did not start');
+}
+// The local pool (with solutions) and its synthetic coordinates.
+async function zentralPool() { const r = await fetch(ZENTRAL + '/__test/pool'); return r.json(); }
+// The solution of a ticket the local server issued (its payload names the pool item).
+function ticketItem(pool, ticket) {
+  const payload = JSON.parse(Buffer.from(String(ticket).split('.')[0].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+  return pool.items[payload.i];
+}
+// A key the local server signed: a save that already confirmed its Zieldaten.
+async function schluessel() { const r = await fetch(ZENTRAL + '/__test/schluessel'); return (await r.json()).schluessel; }
+async function launch() { await ensureZentral(); return chromium.launch(); }
+
+module.exports = { BASE, ROOT, ALL, SIG, save, done, open, drain, settled, checker, lastLine, step, launch, localSecret, fs, path,
+  ZENTRAL, ensureZentral, zentralPool, ticketItem, schluessel };

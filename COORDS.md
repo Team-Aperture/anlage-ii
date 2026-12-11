@@ -1,65 +1,52 @@
-# ZIELDATEN — die echten Koordinaten einsetzen
+# ZIELDATEN
 
 Das Spiel hat **genau einen** Satz Koordinaten. Er wird am Ende von Kapitel 8
-rekonstruiert. Kapitel 9 vergibt kein zweites Ziel — es **bestätigt dasselbe**
+freigegeben. Kapitel 9 vergibt kein zweites Ziel — es **bestätigt dasselbe**
 von außerhalb der Anlage.
 
-**Stand:** Die echten Zieldaten sind eingesetzt (Format
-`N ##° ##.### · E ###° ##.###`). Sie stehen absichtlich nirgends im Klartext —
-auch nicht in dieser Datei oder in den Tests, denn das Repository wird mit dem
-Spiel zusammen ausgeliefert. `tests/test_coords.js` prüft, dass jede Stelle im
-Spiel genau den Wert zeigt, den die Fragmente ergeben. Bis zur Veröffentlichung
-stand hier der Platzhalter `N 00° 00.000 · E 000° 00.000`.
+**Seit Release 1.2 stehen die Zieldaten in keiner Datei des Spiels und nicht
+in diesem Repository.** Es gibt sie nur an einer Stelle: als Geheimnis im
+**Zentralsystem**, einem kleinen Cloudflare Worker (`zentralsystem/`, Anleitung
+in `zentralsystem/README.md`). Auch diese Datei und die Tests nennen sie nicht;
+die Tests arbeiten mit erfundenen Testkoordinaten.
 
-## Warum die Koordinaten nicht als Klartext im Code stehen
+## Wie die Zieldaten zum Spieler kommen
 
-Statisches JavaScript lässt sich immer lesen; das ist keine Sicherheit und
-soll auch keine sein. Es geht nur darum, dass ein beiläufiges `Strg+F` im
-Quelltext die Lösung nicht sofort ausspuckt.
+1. **Kapitel 8:** Der Rekonstruktionstisch holt die zehnte Rekonstruktion vom
+   Zentralsystem. Sie stammt aus einem privaten Vorrat, dessen Lösungen den
+   Server nie verlassen.
+2. Der Spieler legt sie. Das Spiel hilft wie gewohnt (`[ PRÜFEN ]`,
+   Archivkohärenz, Hinweise) — die Lösung selbst kennt es nicht.
+3. Das fertige Brett geht an das Zentralsystem. **Nur ein richtig gelegtes
+   Brett für eine Rekonstruktion, die der Server selbst ausgegeben hat,** ergibt
+   die Zieldaten und einen signierten Schlüssel.
+4. Der Spielstand behält den Schlüssel, nie die Koordinaten. Titelterminal und
+   Kapitel 9 lesen sie damit beim Zentralsystem nach.
 
-Deshalb liegen die Zieldaten als **acht Kalibrierungsfragmente** vor. Jedes
-Fragment ist ein Teilstück der Zeichenkette, zeichenweise verschoben abgelegt.
-Erst die Reihenfolge, die die fertige Rekonstruktion in Kapitel 8 ergibt,
-setzt sie wieder zusammen — eine falsche Reihenfolge ergibt Buchstabensalat.
+Ein Spielstand, der nur behauptet, fertig zu sein (Flags, Erfolge, ein
+importierter Code), bekommt keine Koordinaten. Ohne Verbindung wird nichts
+freigegeben: Das Spiel sagt `VERBINDUNG ZUM ZENTRALSYSTEM UNTERBROCHEN`, bietet
+`[ ERNEUT VERBINDEN ]`, und ein gelöstes Brett wartet gespeichert, bis es
+übergeben werden kann.
 
-Die Fragmente liegen an **einer** Stelle: im Modul `GameEngine.calibration`
-in `js/engine.js`. Das ist auch der Grund, warum ein fertiger Spielstand seine
-Koordinaten selbst wiederherstellen kann, wenn sie einmal verloren gehen.
+Läufe, die vor Release 1.2 fertig wurden, bestätigen die Zieldaten **einmal**
+neu: am Rekonstruktionstisch in Sektor 08 über `[ Zieldaten neu bestätigen ]`
+(eine vom Zentralsystem ausgegebene Rekonstruktion). Alles andere am
+Spielstand bleibt, wie es ist.
 
-```js
-const MAIN = [
-  '0061000f001f', '0006008600160006', ...
-];
+## Koordinaten setzen oder ändern
+
+Nur im Cloudflare-Konto, ohne Code-Änderung und ohne neues Release:
+
+```
+cd zentralsystem
+npx wrangler secret put COORDS
 ```
 
-## Ersetzen
-
-1. Browser öffnen, Entwicklerkonsole aufmachen (F12 → Konsole).
-2. Folgenden Block einfügen, **die eigenen Koordinaten in `ZIEL` eintragen**
-   und Enter drücken:
-
-```js
-const ZIEL = 'N 49° 00.000 · E 012° 00.000';     // <— hier die echten Zieldaten
-
-const ch = [...ZIEL], n = ch.length, out = [];
-for (let j = 0; j < 8; j++) {
-  const teil = ch.slice(Math.floor(j * n / 8), Math.floor((j + 1) * n / 8));
-  out.push(teil.map(c => ((c.codePointAt(0) ^ (0x2f + j * 7)) & 0xffff)
-                          .toString(16).padStart(4, '0')).join(''));
-}
-console.log("  '" + out.join("', '") + "',");
-```
-
-3. Die ausgegebene Zeile in `js/engine.js` als Inhalt von `const MAIN = [ … ]`
-   einsetzen (die alten Platzhalter-Werte ersetzen).
-4. Kapitel 8 einmal durchspielen (oder einen vorhandenen Spielstand mit
-   abgeschlossenem Kapitel 8 nehmen) und prüfen, dass unten auf der
-   Abschlusskarte genau die gewünschte Zeichenkette steht.
-
-Der Text darf beliebig aussehen — Grad, Minuten, Trennzeichen, Umlaute.
-Er wird genau so wieder zusammengesetzt, wie er eingegeben wurde.
-
-**Es gibt nichts Zweites einzusetzen.** Kapitel 9 liest denselben Wert zurück.
+Den Wert genau so eingeben, wie er im Spiel erscheinen soll, im Format
+`N ##° ##.### · E ###° ##.###`. Alle Spieler, die die Zieldaten schon bestätigt
+haben, sehen beim nächsten Laden den neuen Wert — ein Umzug des Verstecks
+braucht also nur diesen einen Befehl.
 
 ## Was Kapitel 9 mit den Koordinaten macht
 
@@ -79,8 +66,7 @@ anderes Etikett.
 Teil II verlangt ihn nirgends. Er ist nur noch ein optionales Osterei: im
 Titelterminal (`js/archiv.js`, acht blasse Felder neben der Versionsangabe)
 kann ein ehemaliges Testsubjekt ihn eingeben und bekommt eine Feier plus den
-geheimen Erfolg „Wiederholungstäter" — ohne jede Auswirkung aufs Spiel. Dort
-liegt er nur als gesalzener SHA-256-Wert vor.
+geheimen Erfolg „Wiederholungstäter" — ohne jede Auswirkung aufs Spiel.
 
 Kapitel 9 zeigt in der Autorisierungsakte für alle Spieler `████ · ████`.
 Der Code steht in keiner ausgelieferten Datei; das Titelterminal kennt nur
@@ -90,25 +76,29 @@ seinen gesalzenen SHA-256-Wert (`js/archiv.js`). Ändert sich der Code, wird nur
 ## Wo die Zieldaten auftauchen
 
 * **Abschlusskarte in Kapitel 8** — mit `[ KOORDINATEN KOPIEREN ]`.
-* **Titelterminal** — nach Abschluss von Kapitel 8 steht dort
-  `ZIELDATEN: VERFÜGBAR` samt Wert, damit niemand ein Kapitel noch einmal
-  spielen muss, um die Koordinaten nachzulesen.
+* **Rekonstruktionstisch in Sektor 08** — `[ Die zehnte ansehen ]` zeigt sie
+  jederzeit wieder, ohne neu zu legen.
+* **Titelterminal** — nach der Bestätigung steht dort `ZIELDATEN: VERFÜGBAR`
+  samt Wert, damit niemand ein Kapitel noch einmal spielen muss.
 * **Abschlusskarte in Kapitel 9** — mit `[ KOORDINATEN KOPIEREN ]`, und beim
   erneuten Betreten der Kammer über `[ ZIELDATEN ]`. Derselbe Wert.
-* **Spielstand** — nie als Klartext: die Zieldaten werden bei Bedarf aus den
-  Kalibrierungsfragmenten eines Laufs rekonstruiert, der Kapitel 8 wirklich
-  gelöst hat (`GameEngine.state.zieldaten()`).
+* **Spielstand** — nie: dort liegt nur der Schlüssel (`zentral.schluessel`).
 
-`[ SPIELSTAND ]` im Hauptmenü zeigt an, ob die Zieldaten vorhanden sind, und
-löscht sie auf Wunsch wieder.
+`[ SPIELSTAND ]` im Hauptmenü zeigt an, ob die Zieldaten bestätigt sind.
 
-## Checkliste vor der Veröffentlichung
+## Checkliste vor einer Veröffentlichung
 
-- [x] `MAIN` in `js/engine.js` enthält die echten Fragmente.
+- [ ] Zentralsystem eingerichtet (`zentralsystem/README.md`), `COORDS` und
+      `SIGNING_KEY` als Secrets hinterlegt, `pool.json` erzeugt und mit
+      deployt (nie committet).
+- [ ] `ZENTRAL_URL` in `js/engine.js` zeigt auf die Worker-Adresse (`https://…`).
+- [ ] `ALLOWED_ORIGINS` in `zentralsystem/wrangler.toml` enthält die Adresse
+      der Spielseite.
+- [ ] `https://<worker>/v1/status` antwortet `{"ok":true}`.
+- [ ] Kapitel 8 einmal mit der Live-Seite gelöst: Abschlusskarte, Titel und
+      Kapitel 9 zeigen denselben Wert, `[ KOORDINATEN KOPIEREN ]` liefert genau
+      diesen Text.
 - [x] `KA1_LISTING_URL` und `KA1_GAME_URL` in `js/access.js` zeigen auf die
       erste Anlage (nur als optionaler Hintergrund verlinkt).
-- [x] Kapitel 8 abgeschlossen, Zeichenkette auf der Abschlusskarte stimmt
-      (`tests/test_coords.js`).
-- [x] Kapitel 9 — dieselbe Zeichenkette, Etikett `EXTERN BESTÄTIGT`.
-- [x] `[ KOORDINATEN KOPIEREN ]` in Kapitel 8 liefert genau diesen Text.
-- [x] Titelterminal zeigt einen Satz, nicht zwei.
+- [x] Lokal: `node tests/run.js` (die Tests starten ein lokales Zentralsystem
+      mit Testkoordinaten).

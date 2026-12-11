@@ -25,8 +25,14 @@ async function seed(p, pos) {           // same instance, a chosen position; the
   await p.reload({ waitUntil: 'domcontentloaded' }); await toBoard(p);
 }
 
+// The board is dealt by the (local, synthetic) Zentralsystem; its solution
+// is known only to the server, so the suite reads it from the test pool.
+let POOL = null;
+const solOf = async p => H.ticketItem(POOL, (await saved(p)).ch8_progress.inst.ticket).sol;
+
 (async () => {
   const b = await H.launch();
+  POOL = (await H.zentralPool()).pool;
 
   console.log('\n[A] moves never re-read the meter; [ PRÜFEN ] does, and a later move only marks it stale');
   { const { ctx, p, errs } = await H.open(b, '/chapter8/chapter8.html', H.save({ chaptersCompleted: H.done(8) }));
@@ -66,9 +72,9 @@ async function seed(p, pos) {           // same instance, a chosen position; the
     check(await coh(p) === 'UNGEPRÜFT' && !(await p.locator('#rkCohBox.stale').count()), '  and no reading carried over');
 
     console.log('\n[D] the placing move says nothing; [ PRÜFEN ] brings AGN-H3R\'s line, latched first');
-    const inst = (await saved(p)).ch8_progress.inst;
-    const nearly = inst.sol.slice(); [nearly[0], nearly[1]] = [nearly[1], nearly[0]];
-    const rot = inst.sol.map(() => 0); rot[6] = 1;                       // one fragment turned wrong
+    const sol = await solOf(p);
+    const nearly = sol.slice(); [nearly[0], nearly[1]] = [nearly[1], nearly[0]];
+    const rot = sol.map(() => 0); rot[6] = 1;                       // one fragment turned wrong
     await seed(p, { board: nearly, rot });
     await swap(p, 0, 1); await p.waitForTimeout(700);
     check(!(await p.locator('.dlg-container.visible').count()) && (await saved(p)).ch8_progress.placedSeen === false && await coh(p) === 'UNGEPRÜFT',
@@ -92,9 +98,9 @@ async function seed(p, pos) {           // same instance, a chosen position; the
   console.log('\n[F] a solved-by-moves board without any check still wins (fresh instance, no reading ever taken)');
   { const { ctx, p, errs } = await H.open(b, '/chapter8/chapter8.html', H.save({ chaptersCompleted: H.done(8) }));
     await toBoard(p);
-    const inst = (await saved(p)).ch8_progress.inst;
-    const nearly = inst.sol.slice(); [nearly[3], nearly[8]] = [nearly[8], nearly[3]];
-    await seed(p, { board: nearly, rot: inst.sol.map(() => 0) });
+    const sol = await solOf(p);
+    const nearly = sol.slice(); [nearly[3], nearly[8]] = [nearly[8], nearly[3]];
+    await seed(p, { board: nearly, rot: sol.map(() => 0) });
     check(await coh(p) === 'UNGEPRÜFT', '  (unchecked)');
     await swap(p, 3, 8); await p.waitForTimeout(400);
     check((await saved(p)).chaptersCompleted.includes('ch8'), '  the swap that finishes it completes the sector');

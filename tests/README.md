@@ -11,6 +11,14 @@ NODE_PATH=$(npm root -g) node tests/run.js         # every suite
 NODE_PATH=$(npm root -g) node tests/test_dlgspace.js
 ```
 
+The browser suites need the Zentralsystem. `tests/helpers.js` starts a local
+one on `http://127.0.0.1:8787` by itself (`tests/tools/zentral-local.js`: the
+real server code with SYNTHETIC coordinates, a throwaway signing key and a
+freshly generated pool). The game uses it automatically when it is opened from
+`localhost`/`127.0.0.1`. The production coordinates are never needed here.
+`test_zentral.js` covers the server contract, forged saves and keys, offline
+play, and saves from before Release 1.2.
+
 `analyse_*.js` need no browser: they lift the real generators out of the
 shipped source and run them tens of thousands of times.
 

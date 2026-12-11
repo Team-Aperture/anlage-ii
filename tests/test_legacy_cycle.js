@@ -1,7 +1,8 @@
 /* KA-II is one save that reaches 100 %. For a short while the live build let
    a finished save start a second calibration cycle (NG+); that option is
    gone. A save that already began one must still load unharmed: what it
-   earned stays earned, its coordinates stay on the title, and its export
+   earned stays earned, its claim to the coordinates stays (confirmed once
+   with the Zentralsystem, like every run from before Release 1.2), and its export
    code still imports without an "edited" warning. No way to start a new
    cycle is offered anywhere. */
 const H = require('./helpers');
@@ -23,7 +24,9 @@ const saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('ka2_save_v1
     const sv = await saved(p);
     check(EARNED.every(a => sv.achievementsUnlocked.includes(a)), `  all ${EARNED.length} earlier achievements are still unlocked`);
     check(sv.legacy && sv.legacy.cycle === 2 && sv.chaptersCompleted.join() === 'ch0', '  the record and this cycle\'s own progress are left as they were');
-    check(await p.evaluate(() => GameEngine.state.hasZieldaten() && GameEngine.state.zieldaten().length > 0), '  the coordinates are still readable');
+    check(await p.evaluate(() => GameEngine.state.hasZieldaten() && GameEngine.zentral.status() === 'neu'), '  the coordinates are still claimed, to be confirmed once in Sektor 08');
+    const msg = await p.locator('.zd-msg').innerText().catch(() => '');
+    check(/sobald du Sektor 08 wieder erreichst/.test(msg) && !(await p.locator('.zd-go').count()), '  the title says so without a link to a door that is still shut');
     check(await p.locator('#newCycleBtn, #newCycleOverlay').count() === 0 && !/NEUER DURCHLAUF/.test(await p.locator('body').innerText()), '  no NEUER DURCHLAUF anywhere');
     check(typeof (await p.evaluate(() => GameEngine.state.newCycle)) === 'undefined', '  and no way to start one in the engine');
     check(errs.length === 0, '  no page errors ' + errs.join(';')); await ctx.close(); }

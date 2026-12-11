@@ -21,7 +21,9 @@ check(/MAIN_SECTORS = \['ch1'/.test(engine) && !/\/ 9 KAPITEL|\/9 KAPITEL/.test(
 console.log('\n[3] coordinates');
 const shipped = chapters.map(n => src[n] + html[n]).join('\n') + engine + title + access + archiv;
 check(!/N\s*\d{1,3}\s*°\s*\d/.test(shipped.replace(/N 00° 00\.000 · E 000° 00\.000/g, '')), 'no coordinate-shaped literal beyond the placeholder');
-check(/const MAIN = \[/.test(engine) && !/const BONUS = \[/.test(engine) && !/reconstructBonus/.test(engine), 'exactly one fragment table in the calibration module');
+check(!/const MAIN = \[|const BONUS = \[|reconstructMain|reconstructBonus|reconstructZiel/.test(shipped), 'no fragment table, no reconstruction: the coordinates are not in the game\'s files');
+const zurl = (engine.match(/const ZENTRAL_URL = '([^']*)'/) || [, null])[1];
+check(zurl !== null && (zurl === '' || /^https:\/\/[^/'"]+$/.test(zurl)), `the Zentralsystem address is https (or not yet set): "${zurl}"`);
 check(!shipped.split('\n').some(l => /zieldaten_text|bonuszieldaten/i.test(l) && !/delete\s/.test(l)), 'coordinates are never a plaintext field');
 
 console.log('\n[4] house rules (in anything a character says)');
@@ -33,7 +35,7 @@ check(vtgm.length === 0, `every V-TGM line carries a subtitle (${vtgm.length} wi
 
 console.log('\n[5] release placeholders');
 check(!/\bTODO\b|\bFIXME\b|\bXXX\b|console\.log\(/.test(shipped), 'no creator notes or debug logging');
-check(!/example\.(com|org)|localhost|127\.0\.0\.1/.test(shipped), 'no dummy URLs');
+check(!/example\.(com|org)|localhost|127\.0\.0\.1/.test(shipped.split('\n').filter(l => !/const LOCAL = /.test(l)).join('\n')), 'no dummy URLs (beyond the local-development switch)');
 const url = (access.match(/KA1_LISTING_URL\s*=\s*'([^']*)'/) || [])[1] || '';
 check(/geocaching\.com\/geocache\//.test(url), `KA-I listing URL is real (${url})`);
 check(!/\b(Remi|Amanda)\b|V-NTG/.test(shipped + chapters.map(n => read(`chapter${n}/chapter${n}.css`)).join('')), 'no real first name or V-NTG anywhere in shipped files');

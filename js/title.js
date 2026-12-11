@@ -480,52 +480,28 @@
 
     // One target, one block. Chapter 9 does not add a second set — it
     // confirms this one, and the terminal says so once it has been confirmed.
-    const sets = [];
+    // The value itself comes from the Zentralsystem, against the save's key.
+    let confirmed = false;
     try {
-      if (GameEngine.state.hasZieldaten()) {
-        const t = GameEngine.state.zieldaten();
-        const confirmed = GameEngine.state.hasFlag('truth_revealed');
-        if (t) sets.push({
-          id: 'main',
-          label: 'ZIELDATEN',
-          status: confirmed ? 'EXTERN BESTÄTIGT' : 'VERFÜGBAR',
-          text: t,
-        });
-      }
+      if (!GameEngine.state.hasZieldaten() && GameEngine.zentral.status() !== 'bestaetigt') return;
+      confirmed = GameEngine.state.hasFlag('truth_revealed');
     } catch (_) { return; }
-    if (!sets.length) return;
 
     const box = document.createElement('div');
     box.className = 'ziel-box';
-    box.innerHTML = sets.map(z => `
-      <div class="ziel-set ziel-${z.id}">
-        <div class="ziel-label sys-text">${z.label}: ${z.status}</div>
-        <div class="ziel-value" data-for="${z.id}"></div>
-        <button class="ka-btn small" data-copy="${z.id}">[ KOPIEREN ]</button>
-      </div>`).join('');
-    sets.forEach(z => { box.querySelector(`[data-for="${z.id}"]`).textContent = z.text; });
+    box.innerHTML = `
+      <div class="ziel-set ziel-main">
+        <div class="ziel-label sys-text">ZIELDATEN</div>
+        <div class="ziel-value" data-for="main"></div>
+        <button class="ka-btn small" data-copy="main">[ KOPIEREN ]</button>
+      </div>`;
     host.appendChild(box);
-
-    box.addEventListener('click', ev => {
-      const btn = ev.target.closest('[data-copy]');
-      if (!btn) return;
-      const z = sets.find(x => x.id === btn.dataset.copy);
-      if (!z) return;
-      const done = ok => { btn.textContent = ok ? '[ KOPIERT ]' : '[ MARKIEREN UND KOPIEREN ]'; };
-      const fallback = () => {
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = z.text; ta.setAttribute('readonly', '');
-          ta.style.cssText = 'position:fixed;left:-9999px;';
-          document.body.appendChild(ta); ta.select();
-          const ok = document.execCommand('copy');
-          document.body.removeChild(ta);
-          done(ok);
-        } catch (_) { done(false); }
-      };
-      try { navigator.clipboard.writeText(z.text).then(() => done(true), fallback); }
-      catch (_) { fallback(); }
-    });
+    const copy = box.querySelector('[data-copy="main"]');
+    const label = box.querySelector('.ziel-label');
+    copy.addEventListener('click', () => GameEngine.zentral.copyTo(copy));
+    // the label promises nothing until the Zentralsystem has answered
+    GameEngine.zentral.mount(box.querySelector('[data-for="main"]'), { copy,
+      onValue: () => { label.textContent = 'ZIELDATEN: ' + (confirmed ? 'EXTERN BESTÄTIGT' : 'VERFÜGBAR'); } });
   }
 
   // ─── PROGRESS INDICATOR ──────────────────────────────────────

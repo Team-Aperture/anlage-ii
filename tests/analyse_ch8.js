@@ -1,7 +1,8 @@
 /* DIE ZEHNTE REKONSTRUKTION (Kapitel 8): lift the shipped generator and prove
    every instance has exactly one solution, every archive note is load-bearing,
-   and a solved board reads back the identity calibration order — which is
-   what lets the save DERIVE the coordinates instead of storing them. */
+   and the Zentralsystem's board check (zentralsystem/src/core.js) agrees with
+   the game's own: it accepts exactly the solution, and the puzzle it deals
+   says nothing about that solution beyond what the notes say. */
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -10,25 +11,23 @@ const start = file.indexOf('  const CH         = GameEngine.chapter;');
 const end = file.indexOf('  // CHAPTER ART — an enormous workshop');
 if (start < 0 || end < 0) { console.error('could not locate the chapter block'); process.exit(1); }
 const src = file.slice(start, end);
-const engineSrc = fs.readFileSync(path.join(ROOT, 'js/engine.js'), 'utf8');
-const calSrc = engineSrc.match(/const calibration = \(\(\)[\s\S]*?\n  \}\)\(\);/)[0]
-  .replace(/state\.(get|set)\([^)]*\)/g, '({})').replace('const calibration = (() => {', '(function(){')
-  .replace(/\n  \}\)\(\);$/, '\nreturn { reconstructMain, commit, has, hasAllMain };})()');
-const calibration = eval(calSrc);
 const noop = () => {};
 const stubEngine = { chapter: {}, state: { get: () => null, set: noop, setFlag: noop, hasFlag: () => false, isChapterComplete: () => false },
-  achievements: { unlock: noop }, signals: { ALL: [], isFound: () => false }, dialogue: { load: noop, advance: noop }, audio: {}, fx: {}, props: { register: noop }, progress: { require: () => true }, calibration };
+  achievements: { unlock: noop }, signals: { ALL: [], isFound: () => false }, dialogue: { load: noop, advance: noop }, audio: {}, fx: {}, props: { register: noop }, progress: { require: () => true },
+  calibration: { commit: () => {}, has: () => false, hasAllMain: () => false }, zentral: {} };
 const stubDoc = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ style: {}, classList: { add: noop, remove: noop } }), addEventListener: noop };
 const M = new Function('GameEngine', 'document', 'window', src + `
-  return { generate, enumerate, holds, noteText, N, isSolved, violations, traceErrors, kalOrder, reconstructZiel, coherence, brokenNotes,
+  return { generate, enumerate, holds, noteText, N, isSolved, violations, traceErrors, coherence, brokenNotes,
            setInstance: (p, b) => { P = p; B = b; } };`)(stubEngine, stubDoc, { matchMedia: () => ({ matches: false }), addEventListener: noop });
 
 let fail = 0; const ok = m => console.log('  ok   ' + m), bad = m => { console.log('  FAIL ' + m); fail++; };
 const N = 2000;
 console.log(`\n[1] ${N} generated instances`);
-let notUnique = 0, redundant = 0, nonIdentity = 0, unsolvedSelf = 0;
+let notUnique = 0, redundant = 0, unsolvedSelf = 0;
+const SAMPLE = [];
 for (let t = 0; t < N; t++) {
   const inst = M.generate();
+  if (t < 300) SAMPLE.push(inst);
   // enumerate() reports { found, sols }; found is capped at the limit
   if (M.enumerate(inst.frags, inst.notes, 2).found !== 1) notUnique++;
   // every note necessary: drop one and the puzzle must open up
@@ -38,18 +37,39 @@ for (let t = 0; t < N; t++) {
   }
   M.setInstance(inst, { board: inst.sol.slice(), rot: inst.sol.map(() => 0), sel: null });
   if (!M.isSolved()) unsolvedSelf++;
-  const order = M.kalOrder();
-  if (!(order.length === 8 && order.every((v, i) => v === i))) nonIdentity++;
 }
 notUnique ? bad(`${notUnique} instance(s) without a unique solution`) : ok('every instance has exactly one solution');
 redundant ? bad(`${redundant} instance(s) with a redundant archive note`) : ok('every archive note is load-bearing');
 unsolvedSelf ? bad(`${unsolvedSelf} solution(s) the validator itself rejects`) : ok('the validator accepts every generated solution');
-nonIdentity ? bad(`${nonIdentity} solved board(s) with a non-identity calibration order`) : ok('a solved board always reads back as 0..7');
 
-console.log('\n[2] coordinates');
-const viaBoard = M.reconstructZiel([0,1,2,3,4,5,6,7]), viaDefault = calibration.reconstructMain();
-viaBoard === viaDefault ? ok(`deriving without a board gives the same string: ${viaDefault}`) : bad(`derived (${viaDefault}) ≠ board (${viaBoard})`);
-M.reconstructZiel([1,0,2,3,4,5,6,7]) !== viaBoard ? ok('a wrong reading order does not produce the target data') : bad('order does not matter');
+(async () => {
+console.log('\n[2] the Zentralsystem checks boards exactly like the game, and deals no shortcut');
+{ const { boardSolves, publicPuzzle } = await import(path.join(ROOT, 'zentralsystem/src/core.js'));
+  // pool items as zentralsystem/tools/make-pool.cjs writes them
+  const item = inst => ({ frags: inst.frags.map(f => [f.id, f.cls, f.fam, f.ts, f.kal]), masks: inst.masks, sol: inst.sol });
+  let disagree = 0, leak = 0, acceptedWrong = 0;
+  for (const inst of SAMPLE) {
+    const it = item(inst);
+    const tries = [{ board: inst.sol.slice(), rot: inst.sol.map(() => 0) }];
+    for (let k = 0; k < 6; k++) {
+      const board = inst.sol.slice(), rot = inst.sol.map(() => 0);
+      if (k % 2) { const a = k % 12, c = (k * 5 + 1) % 12; [board[a], board[c]] = [board[c], board[a]]; }
+      rot[(k * 7) % 12] = 1 + (k % 3);
+      tries.push({ board, rot });
+    }
+    for (const t of tries) {
+      M.setInstance(inst, { board: t.board, rot: t.rot, sel: -1 });
+      const game = M.isSolved(), server = boardSolves(it, t.board, t.rot);
+      if (game !== server) disagree++;
+      if (server && t.board.some((f, s) => f !== inst.sol[s])) acceptedWrong++;
+    }
+    const pub = publicPuzzle({ ...it, notes: [], hint: null });
+    if ('sol' in pub || pub.frags.some(f => f[4] !== 0 && f[4] !== -1)) leak++;
+  }
+  disagree ? bad(`${disagree} board(s) judged differently by the game and the server`) : ok(`game and server agree on ${SAMPLE.length * 7} boards (solutions, swaps, turned fragments)`);
+  acceptedWrong ? bad(`${acceptedWrong} wrong filing(s) accepted`) : ok('the server accepts no filing but the solution');
+  leak ? bad(`${leak} dealt puzzle(s) carry the solution or the reading order`) : ok('a dealt puzzle carries neither the solution nor the reading order');
+}
 console.log('\n[3] the ARCHIVKOHÄRENZ readout answers in phases, never in amounts');
 { const K = 150; let amountLeak = 0, notOne = 0, structLeak = 0, spread = {};
   for (let t = 0; t < K; t++) {
@@ -75,3 +95,4 @@ console.log('\n[3] the ARCHIVKOHÄRENZ readout answers in phases, never in amoun
   console.log('       readout by broken-note count:', Object.keys(spread).sort().map(k => k + '→' + [...spread[k]].join('/')).join('  '));
 }
 console.log(`\n${fail ? fail + ' FINDING(S)' : 'AUDIT CLEAN'}`); process.exit(fail ? 1 : 0);
+})();

@@ -1,0 +1,14 @@
+# KALIBRIERUNGSANLAGE II — Zentralsystem (Cloudflare Worker, kostenloser Tarif)
+# Anleitung: README.md in diesem Ordner.
+#
+# Die Geheimnisse (COORDS, SIGNING_KEY) stehen NICHT hier. Sie werden einmalig
+# mit `npx wrangler secret put …` im Cloudflare-Konto hinterlegt.
+
+name = "ka2-zentralsystem"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[vars]
+# Nur diese Seite darf die Antworten im Browser lesen (Komma-getrennt).
+ALLOWED_ORIGINS = "https://team-aperture.github.io"

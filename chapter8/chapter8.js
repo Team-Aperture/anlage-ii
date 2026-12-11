@@ -6,7 +6,12 @@
  *   records — he rebuilds damaged ones out of incomplete fragments. Polite,
  *   patient, mildly dry, and already at work when the player arrives.
  *
- * Main puzzle: DIE ZEHNTE REKONSTRUKTION. The system finds 36 fragments,
+ * Main puzzle: DIE ZEHNTE REKONSTRUKTION. The tenth itself is dealt by the
+ *   Zentralsystem (a private pool; its solution never reaches the browser).
+ *   The board is still checked here, against the notes, and the laid board is
+ *   handed in; only the server can confirm it and return the coordinates.
+ *   Practice boards on a finished sector are generated locally, as before.
+ *   The system finds 36 fragments,
  *   the archive resolves the 24 trivial joins by itself, and twelve
  *   meaningful fragment groups remain for a 3x4 board. Placement is decided
  *   by archive metadata (filing order + ARCHIVNOTIZEN), orientation by the
@@ -28,15 +33,6 @@ const Chapter8 = (() => {
   const CHAPTER_ID = 'ch8';
   const SAVE_KEY   = 'ch8_progress';
   const HINT_MAX   = 3;
-
-  // ═══════════════════════════════════════════════════════════════
-  // ZIELDATEN
-  // The fragments and the rebuilding live in GameEngine.calibration, so a
-  // finished save can restore them without replaying this chapter.
-  // ═══════════════════════════════════════════════════════════════
-  function reconstructZiel(order) {
-    try { return GameEngine.calibration.reconstructMain(order); } catch (_) { return ''; }
-  }
 
   // ═══════════════════════════════════════════════════════════════
   // BOARD GEOMETRY
@@ -102,10 +98,13 @@ const Chapter8 = (() => {
     prettyWrongSeen: false,
     placedSeen: false,
     ziel: '',
+    confirm: false,         // a run from before Release 1.2 confirms its tenth once
   };
 
-  // The generated instance. board[slot] = fragment id · rot[slot] = 0..3
-  let P = null;   // { frags, sol, notes, masks, kalOrder }
+  // The instance. board[slot] = fragment id · rot[slot] = 0..3
+  // The tenth: { frags, notes, masks, hint, ticket } from the Zentralsystem.
+  // A practice board: { frags, sol, notes, masks }, generated here.
+  let P = null;
   let B = null;   // { board, rot, sel }
 
   let openSheet = null;
@@ -438,15 +437,17 @@ const Chapter8 = (() => {
 
   // Scramble into a start position that is neither solved nor nearly solved.
   function scramble() {
+    const ids = P.frags.map(f => f.id);
     for (let attempt = 0; attempt < 60; attempt++) {
-      const board = shuffle(P.sol);
+      const board = shuffle(ids);
       const rot = Array.from({ length: N }, () => rnd(4));
-      const wrong = board.filter((f, s) => f !== P.sol[s]).length;
-      if (wrong < N - 2) continue;
+      // a practice board knows its answer and can refuse a near miss; the
+      // tenth does not, and the readout of broken notes stands in for it
+      if (P.sol && board.filter((f, s) => f !== P.sol[s]).length < N - 2) continue;
       B = { board, rot, sel: -1 };
       if (violations().total >= 3 && traceErrors() > 0) return;
     }
-    B = { board: shuffle(P.sol), rot: Array.from({ length: N }, () => rnd(4)), sel: -1 };
+    B = { board: shuffle(ids), rot: Array.from({ length: N }, () => rnd(4)), sel: -1 };
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -595,7 +596,7 @@ const Chapter8 = (() => {
   // RECONSTRUCTION TABLE — UI
   // ═══════════════════════════════════════════════════════════════
   function openBoard() {
-    if (!P) { buildInstance(); }
+    if (!P) { withServerPuzzle(openBoard); return; }
     if (!B) scramble();
     S.started = true;
     S.act = 3;
@@ -967,10 +968,13 @@ const Chapter8 = (() => {
   // completion, its finale or the coordinates.
   // ═══════════════════════════════════════════════════════════════
   function archiveMenu() {
+    let st = 'bestaetigt';
+    try { st = GameEngine.zentral.status(); } catch (_) {}
     CH.showChoices({
       prompt: 'DER REKONSTRUKTIONSTISCH:',
-      hint: 'AGN-H3R HAT NOCH AKTEN',
+      hint: st === 'neu' ? 'DAS ZENTRALSYSTEM WILL DIE ZEHNTE SEHEN' : 'AGN-H3R HAT NOCH AKTEN',
       choices: [
+        ...(st === 'neu' ? [{ key:'confirm', label:'[ Zieldaten neu bestätigen ]', fn: startConfirm }] : []),
         { key:'more',   label:'[ Neue Rekonstruktion ]',   fn: startPractice },
         { key:'view',   label:'[ Die zehnte ansehen ]',    fn: finishedArchive },
         { key:'refuse', label:'[ Nein. Wie damals. ]',     fn: refuseAgain },
@@ -992,7 +996,7 @@ const Chapter8 = (() => {
     bump('practice');
     buildInstance();                       // a new, proven instance; B is reset
     lastCheck = null;
-    S.practice = true; S.solved = false;
+    S.practice = true; S.confirm = false; S.solved = false;
     S.hints.step = 0; S.hintsUsed = 0;
     el('rkModal')?.classList.remove('done');
     el('rkBanner')?.classList.remove('visible');
@@ -1030,7 +1034,7 @@ const Chapter8 = (() => {
 
   function presort() {
     S.act = 2; save();
-    if (!P) buildInstance();
+    if (!P) ensureServerPuzzle();          // fetched while the arm sorts
     say([
       { speaker:'SYSTEM', text:'AUTOMATISCHE KANTENANALYSE…' },
       { speaker:'SYSTEM', text:'Der Auslegerarm fährt über den Tisch. Greifer heben, drehen, legen ab. Kanten zu Kanten, Flächen zu Flächen. Es klingt wie jemand, der sehr schnell Karten mischt.' },
@@ -1097,7 +1101,14 @@ const Chapter8 = (() => {
   function solveBoard() {
     if (S.solved) return;
     if (S.practice) { practiceSolved(); return; }
+    if (S.confirm) { confirmSolved(); return; }
     S.solved = true;                 // latched before anything async runs
+    // The laid board is written down before it is sent, then handed in while
+    // the finale plays; a reload or a dead network never loses it.
+    if (P && P.ticket) {
+      try { GameEngine.zentral.setPending(P.ticket, B.board, B.rot); } catch (_) {}
+      handIn = GameEngine.zentral.submit();
+    }
     // The sector is finished the moment the board holds — not twenty seconds
     // later at the end of the finale. Completion also commits the calibration
     // fragment and the coordinates flag, so a reload in between can no longer
@@ -1119,20 +1130,13 @@ const Chapter8 = (() => {
     later(finale, reduceMotion() ? 1200 : 3000);
   }
 
-  function kalOrder() {
-    const o = [];
-    for (let s = 0; s < N; s++) { const f = P.frags[B.board[s]]; if (f.kal >= 0) o.push(f.kal); }
-    return o;
-  }
-
   function finale() {
     closeBoard();
     el('rkModal')?.classList.remove('done');
     S.act = 4;
-    S.ziel = (P && B) ? reconstructZiel(kalOrder()) : '';
-    if (!S.ziel) { try { S.ziel = GameEngine.state.zieldaten(); } catch (_) {} }
+    S.ziel = '';
     try {
-      GameEngine.state.setFlag('zieldaten', true);
+      GameEngine.state.setFlag('zieldaten', true);     // the claim; the value comes from the Zentralsystem
     } catch (_) {}
     save();
     CH.setScene('archive-full');
@@ -1151,12 +1155,26 @@ const Chapter8 = (() => {
       { speaker:'SYSTEM', text:'KALIBRIERUNGSFRAGMENTE: 8 / 8 VERFÜGBAR. Acht Stellen im Bild tragen eine Kalibrierungsspur. Erst die fertige Ablage sagt, in welcher Reihenfolge sie zu lesen sind.' },
       { speaker:'SYSTEM', text:'REKONSTRUIERE ZIELDATEN…' },
       { speaker:'AGN-H3R', text:'„Dann schauen wir mal, wie das Ergebnis aussieht."' },
-      { speaker:'SYSTEM', text:'ZIELDATEN BESTÄTIGT.' },
-      { speaker:'SYSTEM', text:'ARCHIVSEKTOR ENTRIEGELT. REAKTIVIERUNG: 100 %. ALLE REGULÄREN SEKTOREN ONLINE.' },
-      { speaker:'R-3MI',  text:'„Hundert Prozent! Wir haben’s geschafft!"' },
-      { speaker:'V-TGM',  text:'"We did."', subtitle:'Haben wir.' },
-      { speaker:'AGN-H3R', text:'„…passt."' },
-    ], endScreen);
+    ], () => {
+      // only say "confirmed" once the Zentralsystem has said so
+      const wait = handIn || (() => { try { return GameEngine.zentral.zieldaten(); } catch (_) { return Promise.resolve({ ok: false }); } })();
+      Promise.resolve(wait).catch(() => ({ ok: false })).then(r => {
+        if (r && r.ok) S.ziel = r.value;
+        say([
+          ...(r && r.ok
+            ? [ { speaker:'SYSTEM', text:'ZIELDATEN BESTÄTIGT.' } ]
+            : (!r || r.error === 'offline' || r.error === 'rate')
+              ? [ { speaker:'SYSTEM', text:'VERBINDUNG ZUM ZENTRALSYSTEM UNTERBROCHEN.' },
+                  { speaker:'SYSTEM', text:'Die Rekonstruktion ist lokal gesichert. Die Zieldaten werden bestätigt, sobald die Verbindung steht.' } ]
+              : [ { speaker:'SYSTEM', text:'ZIELDATEN NICHT BESTÄTIGT.' },
+                  { speaker:'SYSTEM', text:'Das Zentralsystem kennt diese Rekonstruktion nicht. Eine neue Bestätigung ist am Rekonstruktionstisch möglich.' } ]),
+          { speaker:'SYSTEM', text:'ARCHIVSEKTOR ENTRIEGELT. REAKTIVIERUNG: 100 %. ALLE REGULÄREN SEKTOREN ONLINE.' },
+          { speaker:'R-3MI',  text:'„Hundert Prozent! Wir haben’s geschafft!"' },
+          { speaker:'V-TGM',  text:'"We did."', subtitle:'Haben wir.' },
+          { speaker:'AGN-H3R', text:'„…passt."' },
+        ], endScreen);
+      });
+    });
     CH.setProgress(100);
   }
 
@@ -1177,11 +1195,15 @@ const Chapter8 = (() => {
     coords.className = 'cc-coords';
     coords.innerHTML =
         '<div class="cc-coords-label sys-text">ZIELDATEN REKONSTRUIERT</div>'
-      + `<div class="cc-coords-value" id="ccCoords">${esc(S.ziel)}</div>`
-      + '<div class="cc-coords-state sys-text">STATUS: BESTÄTIGT</div>'
+      + '<div class="cc-coords-value" id="ccCoords"></div>'
+      + '<div class="cc-coords-state sys-text" id="ccState">STATUS: WIRD GEPRÜFT</div>'
       + '<button class="ka-btn small" id="ccCopy">[ KOORDINATEN KOPIEREN ]</button>';
     card.insertBefore(coords, card.querySelector('.cc-progress'));
     el('ccCopy')?.addEventListener('click', copyCoords);
+    const state = (t, warn) => { const st = el('ccState'); if (st) { st.textContent = 'STATUS: ' + t; st.classList.toggle('zd-state-warn', !!warn); } };
+    GameEngine.zentral.mount(el('ccCoords'), { copy: el('ccCopy'), here: 'ch8',
+      onValue: v => { S.ziel = v; state('BESTÄTIGT'); },
+      onError: e => state(e === 'offline' || e === 'rate' ? 'ÜBERTRAGUNG AUSSTEHEND' : 'NICHT BESTÄTIGT', true) });
 
     const credits = document.createElement('button');
     credits.className = 'ka-btn small';
@@ -1194,24 +1216,7 @@ const Chapter8 = (() => {
     later(() => { try { GameEngine.toasts.release(); } catch (_) {} }, reduceMotion() ? 1200 : 5200);
   }
 
-  function copyCoords() {
-    const btn = el('ccCopy');
-    const done = ok => { if (btn) { btn.textContent = ok ? '[ KOPIERT ]' : '[ MARKIEREN UND KOPIEREN ]'; } };
-    try {
-      navigator.clipboard.writeText(S.ziel).then(() => done(true), () => fallback());
-    } catch (_) { fallback(); }
-    function fallback() {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = S.ziel; ta.setAttribute('readonly', '');
-        ta.style.cssText = 'position:fixed;left:-9999px;';
-        document.body.appendChild(ta); ta.select();
-        const ok = document.execCommand('copy');
-        document.body.removeChild(ta);
-        done(ok);
-      } catch (_) { done(false); }
-    }
-  }
+  function copyCoords() { GameEngine.zentral.copyTo(el('ccCopy')); }
 
   // ─── the archive checks one more thing ────────────────────────
   function archiveCheck(card, before) {
@@ -1271,13 +1276,13 @@ const Chapter8 = (() => {
   // ─── revisit: the archive is already finished ─────────────────
   function finishedArchive() {
     const have = signalCount(), total = signalTotal();
-    const z = S.ziel || (() => { try { return GameEngine.state.zieldaten(); } catch (_) { return ''; } })();
     el('rkSheetTitle').textContent = 'ARCHIVABSCHLUSS';
     el('rkSheetBody').innerHTML =
         '<div class="rk-final">'
       + '<p class="rk-final-lead sys-text">HAUPTPROTOKOLL: VOLLSTÄNDIG · REAKTIVIERUNG: 100 %</p>'
       + '<div class="cc-coords-label sys-text">ZIELDATEN</div>'
-      + `<div class="cc-coords-value">${esc(z)}</div>`
+      + '<div class="cc-coords-value" id="rkZiel"></div>'
+      + '<button class="ka-btn small" id="rkZielCopy">[ KOORDINATEN KOPIEREN ]</button>'
       + `<p class="rk-final-sig sys-text">FREMDSIGNALE ARCHIVIERT: ${have} / ${total}${have >= total ? '' : ' · OPTIONAL'}</p>`
       + (have >= total
           ? '<p class="rk-final-x sys-text">QUERVERWEIS: GEFUNDEN · ZUGANG: MÖGLICH</p>'
@@ -1286,6 +1291,9 @@ const Chapter8 = (() => {
             + '<button class="ka-btn small" data-act="signals">[ SIGNALARCHIV ÖFFNEN ]</button>')
       + '</div>';
     showSheet('final');
+    const copy = el('rkZielCopy');
+    copy?.addEventListener('click', () => GameEngine.zentral.copyTo(copy));
+    GameEngine.zentral.mount(el('rkZiel'), { copy, here: 'ch8', onValue: v => { S.ziel = v; } });
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -1301,6 +1309,7 @@ const Chapter8 = (() => {
   }
   function adjFact() {
     if (_adjFact) return _adjFact;
+    if (P.hint) { _adjFact = { a: 'T-' + P.hint.a, b: 'T-' + P.hint.b }; return _adjFact; }
     const r = rnd(ROWS), c = rnd(COLS - 1);
     const a = P.frags[P.sol[r * COLS + c]], b = P.frags[P.sol[r * COLS + c + 1]];
     _adjFact = { a: 'T-' + a.ts, b: 'T-' + b.ts };
@@ -1409,9 +1418,9 @@ const Chapter8 = (() => {
         act: S.act, presorted: S.presorted, refused: S.refused, solved: S.solved,
         boardIntroSeen: S.boardIntroSeen, prettyWrongSeen: S.prettyWrongSeen,
         placedSeen: S.placedSeen, hintStep: S.hints.step, hintsUsed: S.hintsUsed,
-        inst: P && {
+        inst: P && P.ticket && !S.practice && {
           frags: P.frags.map(f => [f.id, f.cls, f.fam, f.ts, f.kal]),
-          sol: P.sol, masks: P.masks,
+          masks: P.masks, ticket: P.ticket, hint: P.hint || null,
           notes: P.notes.map(k => [k.t, k.a.k, k.a.v, k.b ? k.b.k : '', k.b ? k.b.v : '']),
         },
         pos: B && { board: B.board, rot: B.rot },
@@ -1420,36 +1429,115 @@ const Chapter8 = (() => {
   }
   function clearSave() { try { GameEngine.state.set(SAVE_KEY, null); } catch (_) {} }
 
+  // A public puzzle (as saved, or as the Zentralsystem sends it) → P.
+  function parsePuzzle(i, ticket) {
+    if (!i || !Array.isArray(i.frags) || i.frags.length !== N) return null;
+    if (!Array.isArray(i.masks) || i.masks.length !== N) return null;
+    if (!Array.isArray(i.notes) || !i.notes.length) return null;
+    if (typeof ticket !== 'string' || !ticket) return null;
+    const frags = i.frags.map(a => Array.isArray(a) && a.length === 5
+      ? { id:a[0], cls:a[1], fam:a[2], ts:a[3], kal:a[4] } : null);
+    if (frags.some(f => !f || !KLASSE[f.cls] || FAMS.indexOf(f.fam) === -1 || typeof f.ts !== 'number')) return null;
+    if (frags.some((f, k) => f.id !== k)) return null;
+    const notes = i.notes.map(a => Array.isArray(a) && a.length === 5
+      ? { t:a[0], a:{ k:a[1], v:a[2] }, ...(a[3] ? { b:{ k:a[3], v:a[4] } } : {}) } : null);
+    if (notes.some(k => !k || !k.t)) return null;
+    const hint = i.hint && typeof i.hint.a === 'number' && typeof i.hint.b === 'number' ? { a: i.hint.a, b: i.hint.b } : null;
+    return { frags, notes, masks: i.masks.slice(), hint, ticket };
+  }
+
   function loadCheckpoint() {
     let d = null;
     try { d = GameEngine.state.get(SAVE_KEY); } catch (_) { return null; }
     if (!d || typeof d !== 'object') return null;
     if (typeof d.act !== 'number' || d.act < 1 || d.act > 4) return null;
-    const i = d.inst;
-    if (!i || !Array.isArray(i.frags) || i.frags.length !== N) return null;
-    if (!Array.isArray(i.sol) || i.sol.length !== N) return null;
-    if (!Array.isArray(i.masks) || i.masks.length !== N) return null;
-    if (!Array.isArray(i.notes) || !i.notes.length) return null;
-    const frags = i.frags.map(a => Array.isArray(a) && a.length === 5
-      ? { id:a[0], cls:a[1], fam:a[2], ts:a[3], kal:a[4] } : null);
-    if (frags.some(f => !f || !KLASSE[f.cls] || FAMS.indexOf(f.fam) === -1 || typeof f.ts !== 'number')) return null;
-    if (new Set(i.sol).size !== N) return null;
-    const notes = i.notes.map(a => Array.isArray(a) && a.length === 5
-      ? { t:a[0], a:{ k:a[1], v:a[2] }, ...(a[3] ? { b:{ k:a[3], v:a[4] } } : {}) } : null);
-    if (notes.some(k => !k || !k.t)) return null;
-    const inst = { frags, sol: i.sol, masks: i.masks, notes };
-    // fail closed: the stored instance must still be the one it claims to be
-    try {
-      if (!coreInside(inst.sol, frags)) return null;
-      if (!notes.every(k => holds(k, inst.sol, frags))) return null;
-    } catch (_) { return null; }
+    // A board dealt before Release 1.2 was generated here and cannot be
+    // confirmed by the Zentralsystem: the sector's progress is kept, and the
+    // table deals a fresh tenth from the server.
+    const inst = d.inst ? parsePuzzle(d.inst, d.inst.ticket) : null;
     let pos = null;
-    if (d.pos && Array.isArray(d.pos.board) && d.pos.board.length === N
+    if (inst && d.pos && Array.isArray(d.pos.board) && d.pos.board.length === N
         && Array.isArray(d.pos.rot) && d.pos.rot.length === N
-        && new Set(d.pos.board).size === N) {
+        && new Set(d.pos.board).size === N && d.pos.board.every(v => Number.isInteger(v) && v >= 0 && v < N)) {
       pos = { board: d.pos.board.slice(), rot: d.pos.rot.map(r => ((r | 0) % 4 + 4) % 4), sel: -1 };
     }
     return { d, inst, pos };
+  }
+
+  // ─── the tenth, from the Zentralsystem ───────────────────────
+  let handIn = null;          // the hand-in started at the solve
+  let fetching = null, lastZentralError = 'offline';
+  function setServerPuzzle(r) {
+    const p = parsePuzzle(r.puzzle, r.ticket);
+    if (!p) return false;
+    P = p; B = null; _adjFact = null; lastCheck = null;
+    scramble();
+    save();
+    return true;
+  }
+  function ensureServerPuzzle() {
+    if (P && P.ticket && !S.practice) return Promise.resolve(true);
+    if (fetching) return fetching;
+    fetching = GameEngine.zentral.puzzle()
+      .catch(() => ({ ok: false, error: 'offline' }))
+      .then(r => {
+        fetching = null;
+        if (r.ok && setServerPuzzle(r)) return true;
+        lastZentralError = r.error || 'offline';
+        return false;
+      });
+    return fetching;
+  }
+  function withServerPuzzle(then) {
+    ensureServerPuzzle().then(ok => { if (ok) then(); else zentralSheet(lastZentralError, () => withServerPuzzle(then)); });
+  }
+  // The table cannot deal the tenth: say so in the room's voice, offer a retry.
+  function zentralSheet(error, retry) {
+    el('rkSheetTitle').textContent = 'ZENTRALSYSTEM';
+    el('rkSheetBody').innerHTML = GameEngine.zentral.messageHTML(error, 'ch8');
+    showSheet('zentral');
+    el('rkSheetBody').querySelector('.zd-retry')?.addEventListener('click', () => { closeSheet(); retry(); });
+  }
+
+  // A run that finished before Release 1.2: its tenth was dealt locally and
+  // the Zentralsystem has never seen it. One fresh, server-dealt tenth
+  // confirms it; nothing else about the sector changes.
+  function startConfirm() {
+    S.confirm = true; S.practice = false; S.solved = false;
+    S.hints.step = 0; S.hintsUsed = 0;
+    P = null; B = null;
+    el('rkModal')?.classList.remove('done');
+    el('rkBanner')?.classList.remove('visible');
+    withServerPuzzle(() => {
+      say([
+        { speaker:'AGN-H3R', text:'„Das Zentralsystem wurde umgestellt. Es will die zehnte einmal selbst sehen."' },
+        { speaker:'AGN-H3R', text:'„Einmal. Danach behält es sie."' },
+      ], openBoard);
+    });
+  }
+  function confirmSolved() {
+    S.solved = true;
+    B.sel = -1;
+    try { GameEngine.zentral.setPending(P.ticket, B.board, B.rot); } catch (_) {}
+    const sent = GameEngine.zentral.submit();
+    closeSheet();
+    CH.showHintBar(false);
+    renderBoard();
+    el('rkModal')?.classList.add('done');
+    const b = el('rkBanner');
+    if (b) { b.textContent = 'REKONSTRUKTION KOHÄRENT'; b.classList.add('visible'); }
+    try { GameEngine.audio.solve(); } catch (_) {}
+    if (S.hintsUsed === 0) { try { GameEngine.achievements.unlock('archivar'); } catch (_) {} }
+    Promise.resolve(sent).catch(() => ({ ok: false })).then(r => {
+      later(() => {
+        closeBoard();
+        el('rkModal')?.classList.remove('done');
+        if (b) b.classList.remove('visible');
+        S.confirm = false; P = null; B = null;
+        if (r && r.ok) S.ziel = r.value;
+        finishedArchive();
+      }, reduceMotion() ? 900 : 2200);
+    });
   }
 
   function buildInstance() {
@@ -1584,8 +1672,9 @@ const Chapter8 = (() => {
     CH.showRobots(true);
     CH.showGuest(true);
     try { GameEngine.achievements.unlock('all_guests'); } catch (_) {}
-    say([
-      { speaker:'AGN-H3R', text:'„Da seid ihr wieder. Der Tisch ist, wie ihr ihn verlassen habt. Zwölf Gruppen, vier Ebenen."' },
+    say([ S.relaid
+      ? { speaker:'AGN-H3R', text:'„Da seid ihr wieder. Das Zentralsystem hat den Tisch neu ausgelegt — frische Fragmente, gleiche Regeln. Zwölf Gruppen, vier Ebenen."' }
+      : { speaker:'AGN-H3R', text:'„Da seid ihr wieder. Der Tisch ist, wie ihr ihn verlassen habt. Zwölf Gruppen, vier Ebenen."' },
     ], loadRoom);
   }
 
@@ -1596,7 +1685,9 @@ const Chapter8 = (() => {
     say([
       { speaker:'SYSTEM', text:'SEKTOR 08 — ARCHIVSEKTOR. REKONSTRUKTIONSSTATUS: ABGESCHLOSSEN.' },
       { speaker:'AGN-H3R', text:'„Gute Arbeit. Das Bild hält."' },
-      { speaker:'AGN-H3R', text:'„Der Tisch zeigt euch die Zieldaten, so oft ihr wollt. Ihr müsst dafür nichts noch einmal legen."' },
+      ...((() => { try { return GameEngine.zentral.status() === 'neu'; } catch (_) { return false; } })()
+        ? [ { speaker:'AGN-H3R', text:'„Eins noch: Das Zentralsystem wurde umgestellt. Es will die zehnte einmal selbst sehen, bevor es die Zieldaten wieder herausgibt. Am Tisch."' } ]
+        : [ { speaker:'AGN-H3R', text:'„Der Tisch zeigt euch die Zieldaten, so oft ihr wollt. Ihr müsst dafür nichts noch einmal legen."' } ]),
     ], loadRoom);
   }
 
@@ -1639,10 +1730,12 @@ const Chapter8 = (() => {
       S.refused = !!cp.d.refused;
       S.hintsUsed = Math.max(0, cp.d.hintsUsed | 0);
       P = cp.inst;
-      B = null;   // the finale reads the canonical coordinates, never a board state
+      B = null;   // the finale hands in the board written down at the solve
     } else if (done) {
       S.solved = true; S.presorted = true; S.act = 4; S.ended = true;
       try { S.ziel = GameEngine.state.zieldaten(); } catch (_) {}
+      // a solved board that never reached the Zentralsystem goes in now
+      try { if (GameEngine.zentral.status() === 'ausstehend') GameEngine.zentral.submit(); } catch (_) {}
       clearSave();
       // Same way out of a finished sector as everywhere else.
       try { GameEngine.progress.returnBar(CHAPTER_ID); } catch (_) {}
@@ -1653,10 +1746,11 @@ const Chapter8 = (() => {
       S.placedSeen = !!d.placedSeen;
       S.hints.step = Math.max(0, Math.min(HINT_MAX, d.hintStep | 0));
       S.hintsUsed = Math.max(0, d.hintsUsed | 0);
-      P = cp.inst;
-      if (cp.pos) B = cp.pos;
+      P = cp.inst;                         // null for a board dealt before Release 1.2: the table deals a new one
+      S.relaid = !!(d.inst && !cp.inst);
+      if (P && cp.pos) B = cp.pos;
       if (B && isSolved()) B = null;      // never resume already-finished
-      if (!B) scramble();
+      if (P && !B) scramble();
     }
     buildChapter();
     rebindHints();
@@ -1677,8 +1771,8 @@ const Chapter8 = (() => {
   }
 
   // For the test suites: the time stamps a practice board wants, slot by slot
-  // (its orientation is 0 everywhere). No more than the tenth's own answer,
-  // which sits in the save anyway.
+  // (its orientation is 0 everywhere). Practice boards are generated here and
+  // earn nothing; the tenth's answer is known only to the Zentralsystem.
   function practiceTarget() { return (S.practice && P) ? P.sol.map(id => P.frags[id].ts) : null; }
 
   return { init, practiceTarget };

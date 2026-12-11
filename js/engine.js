@@ -17,7 +17,8 @@ const GameEngine = (() => {
   'use strict';
 
   const SAVE_KEY = 'ka2_save_v1';
-  const VERSION  = '1.1.0';       // what the game calls itself (Release 1.1); NOT the save schema
+  const BACKUP_KEY = 'ka2_save_v1_backup_r11';   // a verbatim copy, taken once before Release 1.2 touches a save
+  const VERSION  = '1.2.0';       // what the game calls itself (Release 1.2); NOT the save schema
 
   // ═══════════════════════════════════════════════════════════════
   // STATE MANAGER
@@ -252,17 +253,14 @@ const GameEngine = (() => {
       return { data: d, dropped };
     }
 
-    // A save's own coordinates are never stored as readable text; they are
-    // rebuilt from the fragments, and only for a run that actually finished
-    // the reconstruction.
+    // The flag says a run finished the reconstruction; the coordinates
+    // themselves are never in the save. They come from the Zentralsystem,
+    // and this returns them only once it has confirmed them this session.
     function hasZieldaten() {
       return !!(_data.flags.zieldaten || (_data.legacy && _data.legacy.zieldaten));
     }
     function zieldaten() {
-      try {
-        if (!_data.chaptersCompleted.includes('ch8') && !(_data.legacy && _data.legacy.zieldaten)) return '';
-        return calibration.reconstructMain() || '';
-      } catch (_) { return ''; }
+      try { return zentral.cached(); } catch (_) { return ''; }
     }
 
     // A plain, non-secret checksum. It cannot stop anyone — the function is
@@ -310,6 +308,9 @@ const GameEngine = (() => {
     function load() {
       let raw = null, str = null, blocked = false;
       try { str = localStorage.getItem(SAVE_KEY); } catch (_) { blocked = true; }   // storage denied
+      // Release 1.2 changes how the coordinates are kept. Before it touches a
+      // save for the first time, a verbatim copy is put aside, once.
+      try { if (str && !/"version":"1\.2\./.test(str) && localStorage.getItem(BACKUP_KEY) === null) localStorage.setItem(BACKUP_KEY, str); } catch (_) {}
       try { raw = JSON.parse(str || 'null'); }
       catch (_) { raw = null; }               // unreadable: start clean, but keep playing
       let fromTab = false;
@@ -328,9 +329,9 @@ const GameEngine = (() => {
 
     // A finished chapter whose reward went missing — an interrupted write, a
     // save copied between browsers — must not send the player back through it.
-    // A finished run that lost its flag still gets its coordinates back — the
-    // value itself is always derived, so there is nothing to reconstruct here
-    // beyond the claim that it was earned.
+    // A finished run that lost its flag gets the flag back. The flag is only
+    // the claim that the reconstruction was laid; the coordinates themselves
+    // come from the Zentralsystem, against its own key.
     function repair() {
       try {
         if (_data.chaptersCompleted.includes('ch8')) _data.flags.zieldaten = true;
@@ -454,34 +455,193 @@ const GameEngine = (() => {
 
 
   // ═══════════════════════════════════════════════════════════════
-  // ZIELDATEN
-  // The game has exactly ONE set of coordinates. It lives here as shifted
-  // fragments rather than as a readable string, and it is rebuilt from the
-  // order the player reconstructs in Chapter 8. Chapter 9 does not hand out a
-  // second target — it confirms this one from outside the facility.
-  // Keeping it in one place is also what lets a finished save repair itself.
-  //
-  // PLATZHALTER — vor Veröffentlichung ersetzen. Anleitung: COORDS.md
+  // ZENTRALSYSTEM
+  // The target coordinates exist in one place only: a small server (see
+  // zentralsystem/README.md). It deals the Chapter 8 reconstruction, and for
+  // a correctly laid board it returns the coordinates plus a signed key. The
+  // save keeps that key (never the coordinates), so the title and Chapter 9
+  // can read them back. Nothing here grants anything while the server cannot
+  // be reached: progress stays local, the finished board waits as "pending"
+  // and is handed in again as soon as the connection is back.
+  // ═══════════════════════════════════════════════════════════════
+  const zentral = (() => {
+    // ← nach dem Deployment die Worker-Adresse eintragen (zentralsystem/README.md)
+    const ZENTRAL_URL = 'https://ka2-zentralsystem.kerashremi.workers.dev';
+    const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // dev server and test suite → port 8787
+    let memo = '';                                    // confirmed this session only
+
+    function base() { return LOCAL ? `http://${location.hostname}:8787` : ZENTRAL_URL; }
+    function bucket() {
+      const z = state.get('zentral');
+      return z && typeof z === 'object' && !Array.isArray(z) ? { ...z } : {};
+    }
+    function store(z) { state.set('zentral', z); }
+    function key() { const k = bucket().schluessel; return typeof k === 'string' ? k : ''; }
+    function pending() {
+      const p = bucket().pending;
+      return p && typeof p.ticket === 'string' && Array.isArray(p.board) && Array.isArray(p.rot) ? p : null;
+    }
+
+    // One request. text/plain keeps it a "simple" CORS request (no preflight).
+    async function call(path, body, timeout = 10000) {
+      const url = base();
+      if (!url) return { ok: false, error: 'offline' };
+      let ac = null, timer = null;
+      try { ac = new AbortController(); timer = setTimeout(() => ac.abort(), timeout); } catch (_) {}
+      try {
+        const r = await fetch(url + path, {
+          method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: JSON.stringify(body || {}), signal: ac ? ac.signal : undefined,
+        });
+        let data = null;
+        try { data = await r.json(); } catch (_) {}
+        if (r.status === 429) return { ok: false, error: 'rate' };
+        if (r.status === 409) return { ok: false, error: 'veraltet' };
+        if (r.status === 401) return { ok: false, error: 'abgelehnt' };
+        if (!r.ok || !data) return { ok: false, error: 'offline' };
+        return { ok: true, data };
+      } catch (_) {
+        return { ok: false, error: 'offline' };
+      } finally { if (timer) clearTimeout(timer); }
+    }
+
+    // 'bestaetigt' · 'ausstehend' (a solved board waits to be handed in) ·
+    // 'neu' (finished before Release 1.2: confirm once in Sektor 08) · 'keine'
+    function status() {
+      if (key()) return 'bestaetigt';
+      if (pending()) return 'ausstehend';
+      return state.hasZieldaten() ? 'neu' : 'keine';
+    }
+
+    async function puzzle() {
+      const r = await call('/v1/rekonstruktion', {});
+      if (!r.ok) return r;
+      const d = r.data;
+      if (typeof d.ticket !== 'string' || !d.puzzle) return { ok: false, error: 'offline' };
+      return { ok: true, ticket: d.ticket, puzzle: d.puzzle };
+    }
+
+    // The board is written down before it is sent: a reload, a dead network
+    // or a closed tab never loses a solved reconstruction.
+    function setPending(ticket, board, rot) {
+      const z = bucket();
+      z.pending = { ticket, board: board.slice(), rot: rot.slice() };
+      store(z);
+    }
+    async function submit() {
+      const p = pending();
+      if (!p) return key() ? { ok: true, value: memo } : { ok: false, error: status() };
+      const r = await call('/v1/abschluss', p);
+      if (r.ok && r.data.ok === true && typeof r.data.zieldaten === 'string' && typeof r.data.schluessel === 'string') {
+        const z = bucket(); delete z.pending; z.schluessel = r.data.schluessel; store(z);
+        memo = r.data.zieldaten;
+        return { ok: true, value: memo };
+      }
+      if (r.ok || r.error === 'abgelehnt' || r.error === 'veraltet') {
+        const z = bucket(); delete z.pending; store(z);          // not a board this server will accept
+        return { ok: false, error: r.ok ? 'abgelehnt' : r.error };
+      }
+      return r;                                                  // offline / rate: keep it pending
+    }
+
+    async function zieldaten() {
+      if (memo && key()) return { ok: true, value: memo };
+      if (!key()) {
+        if (pending()) return submit();
+        return { ok: false, error: status() };
+      }
+      const r = await call('/v1/zieldaten', { schluessel: key() });
+      if (r.ok && typeof r.data.zieldaten === 'string') { memo = r.data.zieldaten; return { ok: true, value: memo }; }
+      if (r.error === 'abgelehnt') { const z = bucket(); delete z.schluessel; store(z); return { ok: false, error: 'neu' }; }
+      return r;
+    }
+
+    function cached() { return key() ? memo : ''; }
+
+    // ─── what the player sees ────────────────────────────────────
+    const MSG = {
+      offline: ['VERBINDUNG ZUM ZENTRALSYSTEM UNTERBROCHEN.',
+                'Dein Fortschritt wurde lokal gespeichert.<br>Die Verbindung kann erneut hergestellt werden.'],
+      rate:    ['ZENTRALSYSTEM AUSGELASTET.',
+                'Dein Fortschritt wurde lokal gespeichert.<br>Bitte versuche es in einem Moment erneut.'],
+      neu:     ['ZIELDATEN NICHT BESTÄTIGT.',
+                'Das Zentralsystem wurde aktualisiert. Bestätige die Rekonstruktion einmal neu am Rekonstruktionstisch in Sektor 08. Dein übriger Fortschritt bleibt erhalten.'],
+    };
+    function messageHTML(error, here) {
+      const kind = error === 'rate' ? 'rate' : (error === 'neu' || error === 'abgelehnt' || error === 'veraltet' || error === 'keine') ? 'neu' : 'offline';
+      const [head, body] = MSG[kind];
+      // (a save from the short-lived second cycle may not reach Sektor 08 yet)
+      const reach = kind !== 'neu' || here === 'ch8' || progress.canEnter('ch8');
+      const action = kind === 'neu'
+        ? (here === 'ch8' || !reach ? '' : `<a class="ka-btn small zd-go" href="${progress.href('ch8')}">[ ZUM ARCHIVSEKTOR ]</a>`)
+        : '<button type="button" class="ka-btn small zd-retry">[ ERNEUT VERBINDEN ]</button>';
+      const text = reach ? body : body.replace('einmal neu am Rekonstruktionstisch in Sektor 08', 'einmal neu, sobald du Sektor 08 wieder erreichst');
+      return `<div class="zd-msg" role="status"><p class="zd-head sys-text">${head}</p><p class="zd-body">${text}</p>${action}</div>`;
+    }
+
+    /**
+     * Puts the coordinates into `host` once the Zentralsystem confirms them,
+     * or an in-world message with [ ERNEUT VERBINDEN ]. `copy` (optional) is
+     * enabled only while there is something to copy.
+     */
+    function mount(host, opts = {}) {
+      if (!host) return { retry() {} };
+      const { copy = null, onValue = null, onError = null, here = '' } = opts;
+      const run = async () => {
+        host.classList.add('zd-wait');
+        host.innerHTML = '<span class="zd-loading sys-text">VERBINDE MIT DEM ZENTRALSYSTEM…</span>';
+        if (copy) copy.disabled = true;
+        const r = await zieldaten();
+        host.classList.remove('zd-wait');
+        if (r.ok && r.value) {
+          host.classList.remove('zd-error');
+          host.textContent = r.value;
+          if (copy) { copy.disabled = false; copy.hidden = false; }
+          if (onValue) { try { onValue(r.value); } catch (_) {} }
+          return;
+        }
+        host.classList.add('zd-error');
+        host.innerHTML = messageHTML(r.error, here);
+        if (copy) copy.hidden = true;           // nothing to copy: no dead button under the message
+        host.querySelector('.zd-retry')?.addEventListener('click', run);
+        if (onError) { try { onError(r.error); } catch (_) {} }
+      };
+      run();
+      return { retry: run };
+    }
+
+    // Copy what is confirmed, with the same feedback everywhere.
+    function copyTo(btn) {
+      const text = cached();
+      const done = ok => { if (btn) btn.textContent = ok ? '[ KOPIERT ]' : '[ MARKIEREN UND KOPIEREN ]'; };
+      if (!text) { done(false); return; }
+      const fallback = () => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text; ta.setAttribute('readonly', '');
+          ta.style.cssText = 'position:fixed;left:-9999px;';
+          document.body.appendChild(ta); ta.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          done(ok);
+        } catch (_) { done(false); }
+      };
+      try { navigator.clipboard.writeText(text).then(() => done(true), fallback); }
+      catch (_) { fallback(); }
+    }
+
+    return { status, puzzle, setPending, submit, zieldaten, cached, mount, copyTo, messageHTML, base };
+  })();
+
+
+  // ═══════════════════════════════════════════════════════════════
+  // CALIBRATION — one token per restored sector (progress bookkeeping only).
+  // The target coordinates are not here and not anywhere in the game's files:
+  // they live in the Zentralsystem (zentralsystem/), which hands them out only
+  // for a correct Chapter 8 reconstruction it issued itself. See `zentral`.
   // ═══════════════════════════════════════════════════════════════
   const calibration = (() => {
-    const MAIN = [
-      '0061000f001b', '000f008600160006', '000d0013000c', '00760073006400f3',
-      '006b000e006b', '00620063006000e2', '007900690061', '004e005300530054',
-    ];
-    function piece(list, j, step, base) {
-      const t = list[j] || '';
-      let out = '';
-      for (let p = 0; p < t.length; p += 4) {
-        out += String.fromCodePoint(parseInt(t.slice(p, p + 4), 16) ^ (base + j * step));
-      }
-      return out;
-    }
-    // `order` comes from the finished reconstruction in Chapter 8; a wrong
-    // order simply does not produce the target data.
-    function reconstructMain(order) {
-      const seq = Array.isArray(order) && order.length === MAIN.length ? order : MAIN.map((_, i) => i);
-      return seq.map(j => piece(MAIN, j, 7, 0x2f)).join('');
-    }
     function commit(chapterId, token) {
       try {
         const c = state.get('calibration') || {};
@@ -496,7 +656,7 @@ const GameEngine = (() => {
       return ['ch1','ch2','ch3','ch4','ch5','ch6','ch7','ch8'].every(has);
     }
 
-    return { commit, has, hasAllMain, reconstructMain, MAIN_LEN: MAIN.length };
+    return { commit, has, hasAllMain };
   })();
 
 
@@ -2659,7 +2819,7 @@ const GameEngine = (() => {
     const sigs     = (state.get('signalsFound') || []).length;
     let achs = 0, achTotal = 0;
     try { const l = achievements.listed(); achTotal = l.length; achs = l.filter(a => achievements.isUnlocked(a.id)).length; } catch (_) {}
-    const ziel     = state.hasZieldaten();
+    const zst      = zentral.status();
 
     const warn = state.canPersist() ? '' : `
       <p class="sv-warn">Dieser Browser lässt zurzeit keine Speicherung zu — vermutlich
@@ -2681,7 +2841,7 @@ const GameEngine = (() => {
               <li>Abgeschlossene Sektoren: <b>${chapters} / ${chTotal}</b></li>
               <li>Gefundene Fremdsignale: <b>${sigs} / 5</b></li>
               <li>Freigeschaltete Erfolge: <b>${achs}${achTotal ? ' / ' + achTotal : ''}</b></li>
-              <li>Zieldaten: <b>${ziel ? 'vorhanden' : 'noch nicht'}</b></li>
+              <li>Zieldaten: <b>${{ bestaetigt: 'bestätigt', ausstehend: 'warten auf das Zentralsystem', neu: 'in Sektor 08 neu bestätigen', keine: 'noch nicht' }[zst]}</b></li>
             </ul>
           </section>
 
@@ -2849,6 +3009,7 @@ const GameEngine = (() => {
     SCHEMA,
     state,
     calibration,
+    zentral,
     progress,
     toasts,
     achievements,
