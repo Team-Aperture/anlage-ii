@@ -466,7 +466,7 @@ const GameEngine = (() => {
   // ═══════════════════════════════════════════════════════════════
   const zentral = (() => {
     // ← nach dem Deployment die Worker-Adresse eintragen (zentralsystem/README.md)
-    const ZENTRAL_URL = '';
+    const ZENTRAL_URL = 'https://ka2-zentralsystem.kerashremi.workers.dev';
     const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // dev server and test suite → port 8787
     let memo = '';                                    // confirmed this session only
 
