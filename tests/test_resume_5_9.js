@@ -67,14 +67,29 @@ const hs = async (p, aria) => { await p.locator(`#sceneHotspots [aria-label="${a
     if (await go.count()) { await go.click(); await p.waitForTimeout(200); await H.drain(p); await p.waitForTimeout(400); }
     const cp0 = (await saved(p)).ch8_progress;
     check(!!(cp0 && cp0.presorted && cp0.inst), `  reached the board (table hotspot "${tableAria}")`);
-    await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('ka2_save_v1')); s.ch8_progress.solved = true; localStorage.setItem('ka2_save_v1', JSON.stringify(s)); });
+    // what a reload right after the lock-in leaves behind: the board solved,
+    // written down as "pending", not yet answered by the Zentralsystem
+    const { pool, coords } = await H.zentralPool();
+    const sol = H.ticketItem(pool, cp0.inst.ticket).sol;
+    await p.evaluate(([sol]) => { const s = JSON.parse(localStorage.getItem('ka2_save_v1')); s.ch8_progress.solved = true;
+      s.zentral = { pending: { ticket: s.ch8_progress.inst.ticket, board: sol, rot: sol.map(() => 0) } }; localStorage.setItem('ka2_save_v1', JSON.stringify(s)); }, [sol]);
     await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForTimeout(3000); await H.settled(p);
     check((await saved(p)).chaptersCompleted.includes('ch8'), '  the sector counts as finished at once');
     check(await p.locator('#rkModal:not(.hidden)').count() === 0, '  no board to solve again');
     for (let i = 0; i < 6 && !(await p.locator('#chapterComplete:not(.hidden)').count()); i++) { await H.drain(p); await p.waitForTimeout(500); }
     check(await p.locator('#chapterComplete:not(.hidden)').count() === 1, '  the finale runs on to the end card');
+    for (let i = 0; i < 20 && await p.locator('#ccCoords.zd-wait').count(); i++) await p.waitForTimeout(200);
     const z = await p.locator('#ccCoords').innerText().catch(() => '');
-    check(/N .*E /.test(z), `  with the coordinates on it ("${z}")`);
+    check(z.trim() === coords, `  with the coordinates on it — the pending board was handed in ("${z}")`);
+    check(errs.length === 0, '  no page errors'); await ctx.close(); }
+  { // the same flag without a board the server ever saw: the sector is done, the coordinates are not given
+    const { ctx, p, errs } = await H.open(b, '/chapter8/chapter8.html', H.save({ chaptersCompleted: H.done(8),
+      ch8_progress: { act: 3, presorted: true, solved: true } }));
+    await p.waitForTimeout(3000); await H.settled(p);
+    for (let i = 0; i < 8 && !(await p.locator('#chapterComplete:not(.hidden)').count()); i++) { await H.drain(p); await p.waitForTimeout(500); }
+    for (let i = 0; i < 20 && await p.locator('#ccCoords.zd-wait').count(); i++) await p.waitForTimeout(200);
+    const z = await p.locator('#ccCoords').innerText().catch(() => '');
+    check(/ZIELDATEN NICHT BESTÄTIGT/.test(z) && !/N \d/.test(z), '  a "solved" flag alone shows the confirm message, not coordinates');
     check(errs.length === 0, '  no page errors'); await ctx.close(); }
 
   console.log('\n[E] Chapter 9: a warning cut off by a reload plays to its end; "Die Wahrheit" is earned at the receiver');

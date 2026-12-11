@@ -1,9 +1,11 @@
 # DIE KALIBRIERUNGSANLAGE II: Die Reaktivierung
 
 A browser puzzle adventure that ends in a set of coordinates. Static HTML, CSS
-and JavaScript — no build step, no framework, no backend. It runs from any
-static host, GitHub Pages included, and stores nothing anywhere but the
-player's own browser.
+and JavaScript — no build step, no framework. It runs from any static host,
+GitHub Pages included, and keeps the save in the player's own browser. One
+small serverless endpoint, the **Zentralsystem** (`zentralsystem/`), holds the
+target coordinates: the game talks to it only to fetch the Chapter 8
+reconstruction, hand in the finished board, and read the coordinates back.
 
 A sequel that stands on its own: the player is the test subject who shut the
 first Anlage down, and the facility lets them back in on that signature alone.
@@ -33,7 +35,8 @@ title screen (`js/archiv.js`).
 │   ├── logo.png
 │   ├── portraits/        Optional per-line speaker portraits
 │   └── music/            One track per chapter (see MUSIC.md)
-└── chapter0/ … chapter9/ chapterN.html · chapterN.js · chapterN.css
+├── chapter0/ … chapter9/ chapterN.html · chapterN.js · chapterN.css
+└── zentralsystem/        The Zentralsystem (Cloudflare Worker) — see its README.md
 ```
 
 Every room is drawn in code as inline SVG through `GameEngine.props` — there
@@ -124,33 +127,36 @@ with a different label (`ZIELDATEN · EXTERN BESTÄTIGT`); narratively it is
 corroboration, and for the player it is a completionist flourish rather than a
 second prize.
 
-The set is not a readable string in the source. It lives in
-`GameEngine.calibration` as shifted fragments that are put back together in the
-order the finished reconstruction produces. This is not security — static
-JavaScript never is — it only keeps the answer from falling out of a search.
-**`COORDS.md` is the one document you need before release.**
+The set is not in the game's files at all. It exists only as a secret of the
+Zentralsystem, which deals the Chapter 8 reconstruction from a private pool and
+returns the coordinates, with a signed key, for a correctly laid board it
+issued itself. The save keeps the key, never the coordinates. Without a
+connection nothing is granted; a solved board waits and is handed in later.
+**`COORDS.md` and `zentralsystem/README.md` are the documents you need before
+release.**
 
 ---
 
 ## Saves
 
-One key, `ka2_save_v1`, in `localStorage`. Nothing leaves the browser.
+One key, `ka2_save_v1`, in `localStorage`. Nothing leaves the browser except
+the Chapter 8 board when it is handed in to the Zentralsystem.
 `SAVE.md` documents the format, the invariants and their honest limits.
 
 `migrate()` carries older saves forward: chapters, signals, achievements and
 flags are never dropped, loose per-chapter keys move into their bucket, and
 wrong shapes are repaired rather than discarded. The schema version is separate
 from the version the game calls itself, so releasing a new build never resets
-anybody. A finished run that has somehow lost its coordinates rebuilds them.
+anybody. A finished run reads its coordinates back with the key it kept.
 
 A save is only as far along as its own evidence supports. Chapters must form
 an unbroken chain, a Signalnische only counts if its sector was reachable, the
 hidden chamber needs Chapter 8 *and* all five fragments — never a single
 boolean — and an achievement needs the thing it is awarded for. Contradictions
 are normalised downwards and reported rather than trusted or rejected. The
-coordinates are never stored as text; they are rebuilt from the calibration
-fragments of a run that actually finished the reconstruction. **None of this is
-security** — see `SAVE.md` for what it does and does not achieve.
+coordinates are never in the save: only the Zentralsystem can hand them out,
+and only for a board it checked itself. The invariants above are bookkeeping,
+**not security** — see `SAVE.md` for what they do and do not achieve.
 
 `[ SPIELSTAND ]` on the title screen is where a player meets all of this:
 what the save holds, a code to copy out and paste into another browser

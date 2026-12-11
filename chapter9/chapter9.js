@@ -35,7 +35,8 @@ const Chapter9 = (() => {
   // it and never shows it: the record carries the archive's redaction for
   // everyone. (Returning Part-I players get their moment on the title screen.)
   // ═══════════════════════════════════════════════════════════════
-  // The one set of coordinates, as the player already earned them in Chapter 8.
+  // The one set of coordinates, as the player already earned them in Chapter 8
+  // — confirmed by the Zentralsystem this session ('' until it has).
   function zielData() {
     try {
       return GameEngine.state.zieldaten() || '';
@@ -951,30 +952,16 @@ const Chapter9 = (() => {
     CH.showRobots(false);
     const wrap = el('endCard');
     if (!wrap) return;
-    el('endCoords').textContent = S.ziel;
+    GameEngine.zentral.mount(el('endCoords'), { copy: el('endCopy'), onValue: v => { S.ziel = v; } });
     wrap.classList.remove('hidden');
     requestAnimationFrame(() => wrap.classList.add('visible'));
     later(() => { try { GameEngine.toasts.release(); } catch (_) {} }, reduceMotion() ? 600 : 2600);
   }
 
   function copyBonus(btn) {
-    // The revisit card renders its own [ KOPIEREN ]; writing feedback to the
-    // end card's hidden button made a failed copy look exactly like a good one.
-    btn = btn || el('endCopy');
-    const done = ok => { if (btn) btn.textContent = ok ? '[ KOPIERT ]' : '[ MARKIEREN UND KOPIEREN ]'; };
-    const fallback = () => {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = S.ziel; ta.setAttribute('readonly', '');
-        ta.style.cssText = 'position:fixed;left:-9999px;';
-        document.body.appendChild(ta); ta.select();
-        const ok = document.execCommand('copy');
-        document.body.removeChild(ta);
-        done(ok);
-      } catch (_) { done(false); }
-    };
-    try { navigator.clipboard.writeText(S.ziel).then(() => done(true), fallback); }
-    catch (_) { fallback(); }
+    // The revisit card renders its own [ KOPIEREN ]; feedback lands on the
+    // button that was clicked, never on the end card's hidden one.
+    GameEngine.zentral.copyTo(btn || el('endCopy'));
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -1150,8 +1137,9 @@ const Chapter9 = (() => {
     el('evTitle').textContent = 'ZIELDATEN';
     el('evSub').textContent   = 'EXTERN BESTÄTIGT · AUSSERHALB DER ANLAGE';
     el('evBody').innerHTML =
-        `<div class="rec-coords"><div class="rec-coords-value">${esc(S.ziel)}</div>`
+        `<div class="rec-coords"><div class="rec-coords-value" id="recZiel"></div>`
       + `<button class="ka-btn small" data-act="copy-bonus">[ KOPIEREN ]</button></div>`;
+    GameEngine.zentral.mount(el('recZiel'), { copy: el('evBody').querySelector('[data-act="copy-bonus"]'), onValue: v => { S.ziel = v; } });
     openCard('evModal');
     revisitMenu();
   }

@@ -1,0 +1,8 @@
+# The private puzzle pool holds the solutions: it is built locally and
+# bundled at deploy time, never committed (see README.md).
+pool.json
+# Local secrets for `wrangler dev`, and wrangler's own files
+.dev.vars
+.wrangler/
+node_modules/
+dist/

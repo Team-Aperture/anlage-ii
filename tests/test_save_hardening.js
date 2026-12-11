@@ -20,8 +20,21 @@ const read = p => p.evaluate(() => JSON.parse(localStorage.getItem('ka2_save_v1'
       achievementsUnlocked:['ch8_complete','signal_all','bonus_found','truth'], flags:{ truth_revealed:true, zieldaten:true } }));
     const st = await read(p);
     check(st.chaptersCompleted.length === 9 && st.signalsFound.length === 5 && st.flags.truth_revealed === true, 'everything kept');
-    const z = await p.evaluate(() => GameEngine.state.zieldaten());
-    check(/^N .*E /.test(z) && !('zieldaten_text' in st), `  coordinates derived, never stored (${z})`);
+    const z = await p.evaluate(() => ({ local: GameEngine.state.zieldaten(), status: GameEngine.zentral.status() }));
+    check(z.local === '' && z.status === 'neu' && !('zieldaten_text' in st), '  no coordinates in the save; confirmed once with the Zentralsystem ("neu")');
+    check(errs.length === 0, '  no page errors'); await ctx.close(); }
+  console.log('\n[B2] with a key the Zentralsystem signed, the coordinates come from the server and stay out of the save');
+  { const { coords } = await H.zentralPool();
+    const { ctx, p, errs } = await boot(b, H.save({ chaptersCompleted: H.ALL, flags:{ zieldaten:true }, zentral: { schluessel: await H.schluessel() } }));
+    const r = await p.evaluate(() => GameEngine.zentral.zieldaten());
+    const st = await read(p);
+    check(r.ok && r.value === coords && !JSON.stringify(st).includes(coords), '  read back from the server; the save holds only the key');
+    check(errs.length === 0, '  no page errors'); await ctx.close(); }
+  console.log('\n[B3] a made-up key earns nothing and is dropped');
+  { const { ctx, p, errs } = await boot(b, H.save({ chaptersCompleted: H.ALL, flags:{ zieldaten:true }, zentral: { schluessel: 'eyJ2IjoxLCJrIjoiemQifQ.AAAA' } }));
+    const r = await p.evaluate(() => GameEngine.zentral.zieldaten());
+    const st = await read(p);
+    check(!r.ok && r.error === 'neu' && !(st.zentral && st.zentral.schluessel), `  refused (${r.error}); the key is gone, status "neu"`);
     check(errs.length === 0, '  no page errors'); await ctx.close(); }
   console.log('\n[C] a signal cannot be claimed for a sector never reached');
   { const { ctx, p } = await boot(b, H.save({ chaptersCompleted: H.done(2), signalsFound: H.SIG }));

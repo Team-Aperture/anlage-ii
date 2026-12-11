@@ -5,8 +5,10 @@ wird und — ausdrücklich — **was dieser Ansatz nicht leistet**.
 
 ## Was gespeichert wird
 
-Ein Schlüssel, `ka2_save_v1`, im `localStorage`. Nichts verlässt den Browser.
-Kein Server, kein Konto, kein Tracking.
+Ein Schlüssel, `ka2_save_v1`, im `localStorage`. Kein Konto, kein Tracking.
+Der Spielstand selbst verlässt den Browser nie; mit dem Zentralsystem
+(`zentralsystem/`) spricht das Spiel nur in Kapitel 8 (Rekonstruktion holen,
+fertiges Brett übergeben) und zum Nachlesen der Zieldaten.
 
 | Feld | Inhalt |
 |------|--------|
@@ -20,12 +22,18 @@ Kein Server, kein Konto, kein Tracking.
 | `settings` | Spielereinstellungen (Ton) |
 | `provenance` | `'beta'` für einen aus der Beta übernommenen Lauf — rein kosmetisch |
 | `legacy` | nur in Spielständen, die einen zweiten Durchlauf begonnen hatten: `{ cycle, earned, endings, zieldaten }` (siehe unten) |
+| `zentral` | seit Release 1.2: `{ schluessel }` — der vom Zentralsystem signierte Schlüssel —, und solange ein gelöstes Brett noch nicht übergeben ist, `{ pending: { ticket, board, rot } }` |
 
-**Die Zieldaten stehen nicht im Spielstand.** Sie werden aus den
-Kalibrierungsfragmenten rekonstruiert, und nur für einen Lauf, der Sektor 08
-tatsächlich abgeschlossen hat (`GameEngine.state.zieldaten()`). In Spielständen
-der Beta (Speicherformat 1–3) lagen sie als lesbares Feld `zieldaten_text`; die
-Migration entfernt es.
+**Die Zieldaten stehen nicht im Spielstand.** Das Zentralsystem gibt sie nur
+für ein richtig gelegtes, von ihm selbst ausgegebenes Kapitel-8-Brett heraus und
+signiert dafür einen Schlüssel. Nur dieser Schlüssel wird gespeichert; Titel und
+Kapitel 9 lesen die Zieldaten damit nach (`GameEngine.zentral`). Ein
+erfundener oder veränderter Schlüssel wird vom Server abgelehnt und verworfen.
+In Spielständen der Beta (Speicherformat 1–3) lagen die Zieldaten als lesbares
+Feld `zieldaten_text`; die Migration entfernt es.
+
+Das Speicherformat bleibt Schema **4**: `zentral` ist ein zusätzliches Feld, das
+ältere Versionen unverändert mitführen.
 
 ## Portabilität ist gewollt — Vertrauen nicht automatisch
 
@@ -70,17 +78,15 @@ nicht als solche verkauft.
 * Die Prüfsummenfunktion steht im selben `js/engine.js` wie alles andere. Wer
   sie lesen kann, kann sie neu berechnen. Sie erkennt Flüchtigkeitsänderungen,
   keine Absicht.
-* Ein **echter**, vollständig durchgespielter Spielstand ist in sich schlüssig.
-  Wird genau dieser Code öffentlich geteilt, besteht er jede Prüfung hier —
-  weil er echt ist. Dagegen hilft ohne Server nichts.
-* Die Rekonstruktion der Zieldaten aus den Fragmenten verhindert nur, dass die
-  Koordinaten als bequemes Klartextfeld im Spielstand liegen. Wer Sektor 08 im
-  Spielstand echt abgeschlossen hat, bekommt sie.
+* Kapitel, Signale und Erfolge sind clientseitig und lassen sich bearbeiten.
+  Für die Zieldaten zählt das nicht: Die gibt nur das Zentralsystem heraus.
+* Ein **echter**, bestätigter Spielstand trägt einen echten Schlüssel. Wird
+  genau dieser Code geteilt, liest er die Zieldaten — so wie jeder, der sie
+  kennt, sie weitersagen kann. Dagegen hilft keine Technik.
 
 **Ziel ist Casual-Spoiler-Resistance, nicht Kopierschutz:** ein zusammen-
-geschriebener „alles auf true"-Spielstand funktioniert nicht mehr, und ein
-geteilter Code ist als solcher erkennbar. Mehr ist clientseitig nicht ehrlich
-erreichbar, und fragile Scheinsicherheit wäre schlechter als keine.
+geschriebener „alles auf true"-Spielstand funktioniert nicht, und ein geteilter
+Code ist als solcher erkennbar. Die Zieldaten selbst schützt das Zentralsystem.
 
 ## Migration Beta → Release
 
@@ -93,6 +99,25 @@ Beta-Spielstände (Schema ≤ 3) werden übernommen, nicht blind vertraut:
 Nichts davon schaltet Inhalte frei; `provenance` ist eine Kennzeichnung und
 wird nirgends als Prüfung verwendet.
 
+## Release 1.2: Spielstände von vorher
+
+Release 1.2 übernimmt jeden Spielstand vollständig — Kapitel, Signale, Erfolge,
+Einstellungen, Wiederaufnahmepunkte. Zwei Dinge sind neu:
+
+1. **Sicherungskopie.** Bevor Release 1.2 einen älteren Spielstand zum ersten
+   Mal anfasst, legt es eine wörtliche Kopie unter `ka2_save_v1_backup_r11` ab
+   (einmal, nie überschrieben). Zurückholen, falls je nötig, in der
+   Browser-Konsole: `localStorage.setItem('ka2_save_v1',
+   localStorage.getItem('ka2_save_v1_backup_r11'))`.
+2. **Zieldaten einmal neu bestätigen.** Ein Lauf, der Kapitel 8 vor Release 1.2
+   abgeschlossen hat, trägt noch keinen Schlüssel. Ein solcher Spielstand ist
+   clientseitig und lässt sich nicht von einem bloß behaupteten unterscheiden.
+   Darum zeigt das Spiel statt der Koordinaten `ZIELDATEN NICHT BESTÄTIGT` und
+   führt zum Rekonstruktionstisch in Sektor 08: `[ Zieldaten neu bestätigen ]`
+   gibt eine Rekonstruktion vom Zentralsystem aus; einmal gelegt, ist der
+   Schlüssel da und alles wie vorher. Eine angefangene Rekonstruktion aus der
+   Zeit vor 1.2 wird neu ausgeteilt; der übrige Fortschritt im Sektor bleibt.
+
 ## Ein Spielstand, 100 %
 
 KA-II ist auf **einen** Spielstand ausgelegt: Jeder gelistete Erfolg bleibt nach
@@ -103,8 +128,9 @@ begonnen hatten, laden weiter unverändert:
 
 * `legacy.earned` — Erfolge des früheren Durchlaufs. Die Prüfung unten nimmt
   sie **nie** zurück.
-* `legacy.zieldaten` — die Zieldaten bleiben im Titel sichtbar
-  (`state.hasZieldaten()`).
+* `legacy.zieldaten` — der Anspruch auf die Zieldaten bleibt
+  (`state.hasZieldaten()`); bestätigt wird er wie bei jedem Lauf vor Release
+  1.2 einmal in Sektor 08 (siehe unten).
 * Die Prüfsumme bezieht `legacy` nur ein, wenn es da ist, damit Codes aus einem
   solchen Spielstand weiter unverändert importieren. Ein kaputter
   `legacy`-Eintrag wird verworfen, nicht geglaubt. Neu angelegt wird er nie.

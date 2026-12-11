@@ -1,0 +1,15 @@
+{
+  "name": "ka2-zentralsystem",
+  "private": true,
+  "type": "module",
+  "description": "Zentralsystem der KALIBRIERUNGSANLAGE II: hält die Zieldaten serverseitig.",
+  "scripts": {
+    "pool": "node tools/make-pool.cjs --count 300",
+    "dev": "node ../tests/tools/zentral-local.js",
+    "deploy": "wrangler deploy",
+    "check": "wrangler deploy --dry-run --outdir .wrangler/dry-run"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

@@ -1373,3 +1373,16 @@ body:has(.hint-bar:not(.hidden)) .puzzle-modal {
 @media (max-height: 480px) {
   body.ns-up .robot-icons { bottom: calc(var(--ns-h, 0px) + 8px + env(safe-area-inset-bottom, 0px)); }
 }
+
+
+/* ─── ZENTRALSYSTEM — coordinates on their way, or why they are not ─── */
+.zd-wait { opacity: .75; }
+.zd-loading { font-size: 11px; letter-spacing: .14em; color: var(--text-dim); }
+.zd-error { font-size: inherit; }
+.zd-msg { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  font-family: var(--font-body, inherit); letter-spacing: normal; text-shadow: none; padding: 4px 0; }
+.zd-msg .zd-head { font-size: 11px; letter-spacing: .14em; color: var(--accent-warn, #e0a030); margin: 0; }
+.zd-msg .zd-body { font-size: 12px; line-height: 1.5; color: var(--text-secondary); margin: 0; max-width: 34em; }
+.zd-msg .ka-btn { margin-top: 2px; }
+.ka-btn[hidden] { display: none !important; }
+.zd-state-warn { color: var(--accent-warn, #e0a030) !important; }
